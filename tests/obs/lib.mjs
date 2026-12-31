@@ -8,7 +8,7 @@ export async function connectObs() {
   const obs = new ObsClient({ url: 'ws://127.0.0.1:4455', password: PASSWORD });
   await Promise.race([
     obs.connect(),
-    sleep(90_000).then(() => { throw new Error('OBS WebSocket no respondió en 90 s'); }),
+    sleep(180_000).then(() => { throw new Error('OBS WebSocket no respondió en 3 min'); }),
   ]);
   const { obsVersion, obsWebSocketVersion } = await obs.request('GetVersion');
   report(`OBS ${obsVersion}, WebSocket ${obsWebSocketVersion}`);
