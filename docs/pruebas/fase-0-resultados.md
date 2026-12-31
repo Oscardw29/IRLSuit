@@ -13,7 +13,9 @@ Actualizado: 2026-12-31. Pasos de cada prueba: [guía](fase-0-guia.md).
 
 Con OBS 33.1.0 oficial en Windows, OBS WebSocket 5.7.6 y Chromium 150, en `tests/obs`:
 
-- **Video en la fuente de navegador:** con H.264 y con VP8, la fuente empieza transparente, muestra el video, responde al ping por el canal de datos y vuelve a quedar transparente al cortar. Chrome hizo de teléfono, así que no mide calidad ni datos móviles.
+- **Video en la fuente de navegador:** con H.264 y con VP8, por la red real de VDO.Ninja, la fuente empieza transparente, muestra el video con el sonido activo aunque el teléfono llegue 25 s después, responde al ping por el canal de datos y vuelve a quedar transparente al cortar. Chrome hizo de teléfono, así que no mide calidad ni datos móviles.
+- **Reconexión:** con un servidor simulado, cerrar la app a la fuerza y reabrirla recupera el video, y perder solo la señalización no lo corta ni lo duplica.
+- **App:** compila con los SDK de VDO.Ninja y de Meta, abre en el simulador y sus pruebas pasan. Las gafas no tienen prueba automática.
 - **Página puente abierta como archivo local:** cambia la escena de su propio OBS. Al principio falló porque Chromium no da `crypto.subtle` a las páginas locales; el cálculo de la contraseña ya no depende de eso.
 - **Página puente publicada en internet:** sin probar. Necesita GitHub Pages activado, y puede que Chromium 150 no le permita conectarse a la propia PC.
 
@@ -24,7 +26,7 @@ Con OBS 33.1.0 oficial en Windows, OBS WebSocket 5.7.6 y Chromium 150, en `tests
 | Versión de iOS (iPhone 1 / iPhone 2) | |
 | Prueba 1: caducidad antes → después, contador | |
 | Prueba 2: resolución, fps, códec, ruta, latencia, cortes | |
-| Prueba 2: ida y vuelta del ping | |
+| Prueba 2: ida y vuelta del ping y si se oye en OBS | |
 | Prueba 3: ¿cambia de escena desde el panel? | |
 | Prueba 4: software de las gafas | |
 | Prueba 4: promedio, pausa más larga y tamaño, sin micrófono | |
