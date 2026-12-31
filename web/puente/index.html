@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>IRLSuit · puente</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 16px; font: 15px/1.4 system-ui, sans-serif; color: #f2f3f7; background: #1c2032; }
+  h1 { margin: 0 0 12px; font-size: 17px; }
+  form, #scenes { display: grid; gap: 8px; }
+  input, button { font: inherit; color: inherit; padding: 10px 14px; border: 0; border-radius: 12px; background: #333a55; }
+  button { cursor: pointer; }
+  button:hover { background: #404869; }
+  button[aria-pressed="true"], form button { background: #0a63d6; }
+  :focus-visible { outline: 2px solid #8ab8ff; outline-offset: 2px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1 id="status" role="status">Escribe la contraseña de OBS WebSocket</h1>
+<form>
+  <label for="password">Contraseña</label>
+  <input id="password" type="password" autocomplete="off">
+  <button>Conectar</button>
+</form>
+<div id="scenes" hidden></div>
+<script type="module" src="puente.js"></script>
+</body>
+</html>
