@@ -18,9 +18,10 @@ struct SessionLink: Equatable {
     }
 
     /// Todo va en el fragmento (#), que el navegador no envía al servidor web.
-    func url(base: URL) -> URL {
+    /// `diagnostics` va al principio: si el enlace se corta al copiarlo, la página aún puede avisar.
+    func url(base: URL, diagnostics: Bool = false) -> URL {
         var components = URLComponents(url: base, resolvingAgainstBaseURL: false)!
-        components.fragment = "v=1&r=\(room)&s=\(stream)&k=\(key)"
+        components.fragment = "v=1\(diagnostics ? "&diag=1" : "")&r=\(room)&s=\(stream)&k=\(key)"
         return components.url!
     }
 }

@@ -37,19 +37,20 @@ async function waitFor(check, seconds) {
 }
 
 let ok = true;
-for (const codec of ['h264', 'vp8']) {
+// Con h264 el teléfono llega 25 s después de abrir OBS, como en la vida real.
+for (const [codec, wait] of [['h264', 25_000], ['vp8', 4_000]]) {
   const session = { room: random(16), stream: random(16), key: random(32) };
   const name = `fuente-${codec}`;
   const hash = `#v=1&r=${session.room}&s=${session.stream}&k=${session.key}`;
   await addBrowserSource(obs, 'Video', name, `http://localhost:8099/fuente/index.html${hash}`);
-  await sleep(4000);
+  await sleep(wait);
   const before = await opaque(name);
 
   await phone.evaluate(async ({ session, codec }) => {
     const media = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 }, audio: true });
     window.pong = null;
     window.vdo = new VDONinjaSDK({ password: session.key, salt: 'vdo.ninja', label: 'prueba' });
-    vdo.addEventListener('dataReceived', ({ detail }) => { if (detail.data?.type === 'pong') window.pong = Date.now() - detail.data.t; });
+    vdo.addEventListener('dataReceived', ({ detail }) => { if (detail.data?.type === 'pong') window.pong = detail.data; });
     await vdo.connect();
     await vdo.joinRoom({ room: session.room });
     await vdo.publish(media, { room: session.room, streamID: session.stream, media: { video: { codec } } });
@@ -58,6 +59,7 @@ for (const codec of ['h264', 'vp8']) {
   const appeared = await waitFor(async () => (await opaque(name, `${name}-en-vivo`)) > 0.9, 40);
   await phone.evaluate(() => vdo.sendData({ type: 'ping', t: Date.now() }));
   const ponged = await waitFor(() => phone.evaluate(() => window.pong !== null), 5);
+  const sound = await phone.evaluate(() => window.pong?.sound === true);
   const used = await phone.evaluate(async () => {
     for (const { publisher } of vdo.connections.values()) {
       const stats = [...(await publisher.pc.getStats()).values()];
@@ -69,9 +71,9 @@ for (const codec of ['h264', 'vp8']) {
   const vanished = await waitFor(async () => (await opaque(name, `${name}-al-cortar`)) === 0, 40);
 
   report(`Video ${codec} (${used}): antes ${before === 0 ? 'transparente' : 'NO transparente'}, ` +
-    `${appeared ? 'aparece' : 'NO aparece'}, ping ${ponged ? 'responde' : 'NO responde'}, ` +
+    `${appeared ? 'aparece' : 'NO aparece'}, ping ${ponged ? 'responde' : 'NO responde'}, sonido ${sound ? 'activo' : 'INACTIVO'}, ` +
     `al cortar ${vanished ? 'transparente' : 'NO transparente'}`);
-  ok &&= before === 0 && appeared && ponged && vanished;
+  ok &&= before === 0 && appeared && ponged && sound && vanished;
   await obs.request('RemoveInput', { inputName: name });
 }
 await browser.close();

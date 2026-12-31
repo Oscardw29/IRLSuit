@@ -19,6 +19,13 @@ final class SessionLinkTests: XCTestCase {
                        "https://example.test/fuente/#v=1&r=a1b2c3d4e5f6g7h8&s=h8g7f6e5d4c3b2a1&k=\(link.key)")
     }
 
+    func testDiagnosticsGoFirstSoATruncatedLinkStillExplainsItself() {
+        let link = SessionLink.random()
+        let url = link.url(base: base, diagnostics: true)
+        XCTAssertTrue(url.absoluteString.hasPrefix("https://example.test/fuente/#v=1&diag=1&r="))
+        XCTAssertEqual(SessionLink(url: url), link)
+    }
+
     func testRoundTrip() {
         let link = SessionLink.random()
         XCTAssertEqual(SessionLink(url: link.url(base: base)), link)

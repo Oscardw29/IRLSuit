@@ -36,13 +36,14 @@ struct VideoTestView: View {
             Section("Enlace para OBS") {
                 if let link {
                     ShareLink("Compartir enlace con datos técnicos",
-                              item: URL(string: link.url(base: Self.page).absoluteString + "&diag=1")!)
+                              item: link.url(base: Self.page, diagnostics: true))
                 }
                 Button("Crear un enlace nuevo") { renewLink() }.disabled(test.state == .live)
             }
             Section("Respuesta de OBS") {
                 Button("Ping") { test.ping() }.disabled(test.state != .live)
                 if let ms = test.pingMilliseconds { LabeledContent("Ida y vuelta", value: "\(ms) ms") }
+                if let heard = test.isHeardInOBS { LabeledContent("Sonido en OBS", value: heard ? "Llega" : "No llega") }
             }
         }
         .navigationTitle("Video a OBS")

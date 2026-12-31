@@ -23,12 +23,20 @@ final class FrameMeterTests: XCTestCase {
     func testAverageCoversTheWholeRun() {
         let fast = (0..<150).map { Double($0) / 30 }
         let slow = (0...75).map { 5 + Double($0) / 15 }
-        XCTAssertEqual(meter(times: fast + slow).averageFPS, 22.5, accuracy: 0.1)
-        XCTAssertEqual(meter(times: [3]).averageFPS, 0)
+        XCTAssertEqual(meter(times: fast + slow).averageFPS(now: 10), 22.5, accuracy: 0.1)
+        XCTAssertEqual(meter(times: [3]).averageFPS(now: 3), 0)
+    }
+
+    func testAFrozenVideoLowersTheAverageAndShowsAsAGap() {
+        // 10 s a 30 fps y luego 10 s sin un solo fotograma.
+        let frozen = meter(times: (0...300).map { Double($0) / 30 })
+        XCTAssertEqual(frozen.averageFPS(now: 20), 15, accuracy: 0.1)
+        XCTAssertEqual(frozen.longestGap(now: 20), 10, accuracy: 0.01)
     }
 
     func testLongestGap() {
-        XCTAssertEqual(meter(times: [0, 0.1, 2.1, 2.2]).longestGap, 2, accuracy: 0.001)
+        XCTAssertEqual(meter(times: [0, 0.1, 2.1, 2.2]).longestGap(now: 2.3), 2, accuracy: 0.001)
+        XCTAssertEqual(FrameMeter().longestGap(now: 50), 0)
     }
 
     func testReportsTheLatestSize() {

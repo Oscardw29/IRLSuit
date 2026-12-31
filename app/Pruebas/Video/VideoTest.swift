@@ -11,6 +11,8 @@ final class VideoTest {
 
     private(set) var state = State.idle
     private(set) var pingMilliseconds: Int?
+    /// Lo que dice la página de OBS sobre el sonido; `nil` hasta el primer ping.
+    private(set) var isHeardInOBS: Bool?
     private(set) var captureFormat = ""
     private(set) var captureSession: AVCaptureSession?
 
@@ -25,6 +27,7 @@ final class VideoTest {
         }
         state = .connecting
         pingMilliseconds = nil
+        isHeardInOBS = nil
 
         var options = VDONinjaOptions(password: link.key, label: "IRLSuit")
         options.salt = "vdo.ninja"
@@ -34,7 +37,11 @@ final class VideoTest {
             guard let message = event.data as? [String: Any], message["type"] as? String == "pong",
                   let sent = (message["t"] as? NSNumber)?.doubleValue else { return }
             let elapsed = Int(Date().timeIntervalSince1970 * 1000 - sent)
-            Task { @MainActor in self?.pingMilliseconds = elapsed }
+            let sound = message["sound"] as? Bool
+            Task { @MainActor in
+                self?.pingMilliseconds = elapsed
+                self?.isHeardInOBS = sound
+            }
         }
 
         do {
