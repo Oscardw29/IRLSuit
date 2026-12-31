@@ -26,8 +26,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - name: Textos de OBS en español (para la guía)
         run: |
-          Get-ChildItem "$env:RUNNER_TEMP/obs/data" -Recurse -Filter es-ES.ini |
-            Select-String -Pattern "WebSocket|ConnectInfo|ExtraBrowsers|^(URL|Width|Height|LocalFile|Shutdown|RefreshBrowser)|MainMenu\.(Docks|Tools|Help)" |
+          Get-ChildItem "$env:RUNNER_TEMP/obs" -Recurse -Filter es-ES.ini |
+            Select-String -Pattern "WebSocket|ConnectInfo|^(URL|Width|Height|LocalFile|Shutdown|RefreshBrowser)" |
             ForEach-Object Line
       - name: Puente
         id: bridge
