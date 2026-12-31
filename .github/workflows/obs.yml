@@ -24,6 +24,12 @@ jobs:
       - run: ./tests/obs/run.ps1
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Textos de OBS en español (para la guía)
+        run: |
+          $o = "$env:RUNNER_TEMP/obs/data"
+          Select-String -Path "$o/obs-plugins/obs-websocket/locale/es-ES.ini" -Pattern "Settings\.(DialogTitle|ServerEnable|ServerPort|ServerPassword|ShowConnectInfo)|ConnectInfo\.(ServerPassword|CopyText)" | ForEach-Object Line
+          Select-String -Path "$o/obs-plugins/obs-browser/locale/es-ES.ini" -Pattern "^(BrowserSource|URL|Width|Height|LocalFile|ShutdownSourceNotVisible|RefreshBrowserActive)" | ForEach-Object Line
+          Select-String -Path "$o/obs-studio/locale/es-ES.ini" -Pattern "ExtraBrowsers|MainMenu\.(Docks|Tools|Help)=|MainMenu.Help.About|MainMenu.Docks.Custom" | ForEach-Object Line
       - name: Puente
         id: bridge
         run: node tests/obs/bridge.mjs
