@@ -24,11 +24,6 @@ jobs:
       - run: ./tests/obs/run.ps1
         env:
           GH_TOKEN: ${{ github.token }}
-      - name: Textos de OBS en español (para la guía)
-        run: |
-          Get-ChildItem "$env:RUNNER_TEMP/obs" -Recurse -Filter es-ES.ini |
-            Select-String -Pattern "WebSocket|ConnectInfo|^(URL|Width|Height|LocalFile|Shutdown|RefreshBrowser)" |
-            ForEach-Object Line
       - name: Puente
         id: bridge
         run: node tests/obs/bridge.mjs

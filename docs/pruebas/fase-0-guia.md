@@ -2,6 +2,14 @@
 
 Cada paso dice en qué equipo se hace. Si algo no sale como dice aquí, anota el texto exacto del error o toma una captura y sigue con la siguiente prueba.
 
+## Antes de empezar: publicar las páginas
+
+Hace falta para las pruebas 2 y 3. Se hace una sola vez, en el navegador de la PC, con tu cuenta de GitHub iniciada:
+
+1. Abre `https://github.com/Oscardw29/IRLSuit/settings/pages`
+2. En **Build and deployment**, abre la lista **Source** y elige **GitHub Actions**. Se guarda solo.
+3. Avísame, para que yo lance la publicación y compruebe que quedó.
+
 ## Prueba 1: instalar y renovar la app con AltStore
 
 Usa el mismo Apple ID gratis en los dos iPhone. AltStore envía la contraseña solo a Apple; si prefieres, crea un Apple ID aparte para esto.
@@ -67,7 +75,7 @@ El enlace da acceso a tu cámara: no lo publiques ni lo muestres en directo. Si 
 1. En **Fuentes**, pulsa **+ → Navegador** (Browser), ponle de nombre `IRLSuit` y acepta.
 2. En **URL**, pega el enlace completo.
 3. **Ancho:** `1920`. **Alto:** `1080`.
-4. Deja sin marcar **Apagar la fuente cuando no esté visible** y pulsa **Aceptar**.
+4. Deja sin marcar **Apagar fuente cuando no sea visible** y pulsa **Aceptar**.
 
 Arriba a la izquierda de la fuente debe decir **Esperando al teléfono**.
 
@@ -87,15 +95,15 @@ Arriba a la izquierda de la fuente debe decir **Esperando al teléfono**.
 
 Todo en la PC, con OBS 33 o posterior (**Ayuda → Acerca de** muestra la versión).
 
-1. **Herramientas → Ajustes del servidor WebSocket** (WebSocket Server Settings).
-2. Marca **Habilitar servidor WebSocket**. El puerto debe ser `4455`.
-3. Pulsa **Mostrar información de conexión** y copia la **contraseña del servidor**. Acepta para guardar.
-4. **Paneles → Paneles de navegador personalizados** (Custom Browser Docks).
+1. **Herramientas → Ajustes del servidor WebSocket**.
+2. Marca **Habilitar servidor WebSocket**. El **Puerto del servidor** debe ser `4455`.
+3. Pulsa **Aplicar**, luego **Mostrar información de conexión**, y junto a **Contraseña del servidor** pulsa **Copiar**.
+4. **Paneles → Paneles de navegador personalizados…**
 5. **Nombre del panel:** `IRLSuit`. **URL:** `https://oscardw29.github.io/IRLSuit/puente/`. Pulsa **Aplicar**.
 6. En el panel que aparece, pega la contraseña y pulsa **Conectar**.
 7. Pulsa una escena distinta de la actual.
 
-**Pasa si** el panel muestra tus escenas y OBS cambia a la que pulsaste.
+**Pasa si** el panel muestra tus escenas y OBS cambia a la que pulsaste. Si se queda en **OBS no responde**, con el servidor habilitado, anótalo: ya hay una alternativa probada.
 
 La contraseña se guarda solo en ese panel, en tu PC.
 
