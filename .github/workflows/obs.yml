@@ -1,0 +1,40 @@
+name: OBS
+
+on:
+  push:
+    paths: ["tests/obs/**", "web/**", ".github/workflows/obs.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: obs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  obs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+      - run: bash tests/obs/run.sh
+      - name: Puente
+        id: bridge
+        run: node tests/obs/bridge.mjs
+      - name: Video
+        if: always() && steps.bridge.outcome != 'skipped'
+        run: node tests/obs/video.mjs
+      - name: Registro de OBS
+        if: always()
+        run: grep -iE "obs-browser|websocket|error|cef|chrom" obs.log | tail -80 || tail -80 obs.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas
+          path: |
+            capturas
+            obs.log
