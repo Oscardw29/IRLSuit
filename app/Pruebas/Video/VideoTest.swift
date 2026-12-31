@@ -48,9 +48,11 @@ final class VideoTest {
             let audio = vdo.factory.audioTrack(with: vdo.factory.audioSource(with: nil), trackId: "mic")
             try await vdo.connect()
             _ = try await vdo.publish(tracks: [audio, video], streamId: link.stream, room: link.room)
+            guard self.vdo === vdo else { return } // se pulsó Detener mientras conectaba
             state = .live
             UIApplication.shared.isIdleTimerDisabled = true
         } catch {
+            guard self.vdo === vdo else { return }
             await stop()
             state = .failed(error.localizedDescription)
         }

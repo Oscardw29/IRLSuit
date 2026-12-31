@@ -3,7 +3,7 @@
 # El paquete vive en la subcarpeta swift/ y no publica versiones, así que se
 # clona y se fija a un commit.
 set -euo pipefail
-REVISION="${NINJASDK_REVISION:-main}"
+REVISION=30792750f6cc7481573c781515d15778dc14ccea
 target="$(dirname "$0")/../Vendor/ninjasdk"
 rm -rf "$target"
 git clone --quiet https://github.com/steveseguin/ninjasdk "$target"

@@ -14,6 +14,9 @@ packages:
   WebRTC:
     url: https://github.com/stasel/WebRTC.git
     minorVersion: 137.0.0
+  MetaWearables:
+    url: https://github.com/meta/meta-wearables-dat-ios
+    exactVersion: 1.2.0
 targets:
   Pruebas:
     type: application
@@ -22,6 +25,10 @@ targets:
     dependencies:
       - package: VDONinja
       - package: WebRTC
+      - package: MetaWearables
+        product: MWDATCore
+      - package: MetaWearables
+        product: MWDATCamera
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.irlsuit.pruebas
