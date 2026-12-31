@@ -4,7 +4,7 @@ import { addBrowserSource, connectObs, PASSWORD, report, screenshot, sleep } fro
 const hash = `#auto=B&p=${PASSWORD}`;
 const variants = [
   ['control (localhost)', `http://localhost:8099/puente/index.html${hash}`],
-  ['archivo local', `http://absolute${process.cwd()}/web/puente/index.html${hash}`],
+  ['archivo local', `http://absolute/${process.cwd().replaceAll('\\', '/').replace(/^\//, '')}/web/puente/index.html${hash}`],
   ['página publicada', `https://oscardw29.github.io/IRLSuit/puente/${hash}`],
 ];
 
