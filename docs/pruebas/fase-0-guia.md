@@ -50,3 +50,72 @@ Haz esta parte y la C con el iPhone 1, y luego repítelas con el iPhone 2.
 **Pasa si** la fecha de caducidad avanzó y el contador sigue en 5, en los dos iPhone.
 
 En los días siguientes, sin tocar nada, abre la app de vez en cuando con la PC encendida y en el mismo Wi-Fi: la fecha de **Caduca** debería avanzar sola.
+
+## Prueba 2: video del iPhone a OBS
+
+Necesitas la versión de IRLSuit Pruebas que tiene la opción **2. Video a OBS**. Si no la ves, actualiza la app en AltStore, pestaña **My Apps**.
+
+### A. En el iPhone
+
+1. Abre **IRLSuit Pruebas → 2. Video a OBS**.
+2. Toca **Compartir enlace con datos técnicos** y mándatelo a la PC (por ejemplo, por tu chat de WhatsApp contigo mismo).
+
+El enlace da acceso a tu cámara: no lo publiques ni lo muestres en directo. Si se escapa, toca **Crear un enlace nuevo**.
+
+### B. En la PC, en OBS
+
+1. En **Fuentes**, pulsa **+ → Navegador** (Browser), ponle de nombre `IRLSuit` y acepta.
+2. En **URL**, pega el enlace completo.
+3. **Ancho:** `1920`. **Alto:** `1080`.
+4. Deja sin marcar **Apagar la fuente cuando no esté visible** y pulsa **Aceptar**.
+
+Arriba a la izquierda de la fuente debe decir **Esperando al teléfono**.
+
+### C. En el iPhone
+
+1. Apaga el Wi-Fi desde **Ajustes → Wi-Fi**, para usar datos móviles.
+2. En la app, toca **Iniciar** y permite cámara y micrófono.
+3. Déjalo 10 minutos, apuntando a algo que se mueva. Cada tanto mira en OBS la línea de resolución y fps.
+4. Toca **Ping** y anota **Ida y vuelta**.
+5. Toca **Detener**: la imagen debe desaparecer de OBS y dejar ver lo que haya detrás.
+
+**Pasa si** se mantuvo 10 minutos a 25 fps o más, a 1280×720 o más, y el ping respondió.
+
+**Anota:** las tres líneas de datos que muestra OBS y si hubo cortes.
+
+## Prueba 3: controlar OBS desde una página
+
+Todo en la PC, con OBS 33 o posterior (**Ayuda → Acerca de** muestra la versión).
+
+1. **Herramientas → Ajustes del servidor WebSocket** (WebSocket Server Settings).
+2. Marca **Habilitar servidor WebSocket**. El puerto debe ser `4455`.
+3. Pulsa **Mostrar información de conexión** y copia la **contraseña del servidor**. Acepta para guardar.
+4. **Paneles → Paneles de navegador personalizados** (Custom Browser Docks).
+5. **Nombre del panel:** `IRLSuit`. **URL:** `https://oscardw29.github.io/IRLSuit/puente/`. Pulsa **Aplicar**.
+6. En el panel que aparece, pega la contraseña y pulsa **Conectar**.
+7. Pulsa una escena distinta de la actual.
+
+**Pasa si** el panel muestra tus escenas y OBS cambia a la que pulsaste.
+
+La contraseña se guarda solo en ese panel, en tu PC.
+
+## Prueba 4: Ray-Ban Meta
+
+Carga las gafas al menos al 50 %. Si tienes Streamhand registrada con las gafas, puede que haya que quitarla: dicen que solo admiten una app externa a la vez.
+
+### A. En el iPhone, app Meta AI
+
+1. Abre los ajustes de tus gafas y activa **Modo desarrollador** (Developer Mode). Si no aparece, actualiza la app y las gafas.
+
+### B. En el iPhone, IRLSuit Pruebas → 4. Gafas
+
+1. Ponte las gafas.
+2. Toca **Conectar con Meta AI**, autoriza y vuelve a la app.
+3. Deja **504×896** y **24 fps**, y toca **Iniciar**. La primera vez Meta AI pide permiso de cámara.
+4. Camina 5 minutos. Anota **Promedio**, **Pausa más larga** y **Tamaño recibido**.
+5. Activa **Micrófono del iPhone a la vez** y sigue otros 5 minutos. Anota lo mismo y si la imagen se cortó.
+6. Si el promedio quedó por debajo de 15 fps, toca **Detener**, elige **360×640** y repite.
+
+**Pasa si** el promedio es de 15 fps o más y la imagen no se corta al activar el micrófono. Entre 7 y 15 fps, decides tú viendo la imagen.
+
+**Anota también** la versión del software de las gafas, que está en Meta AI.

@@ -43,6 +43,20 @@ test('calcula la autenticación de OBS WebSocket 5', async () => {
     '1Ct943GAT+6YQUUX47Ia/ncufilbe6+oD6lY+5kaCu4=');
 });
 
+test('calcula la autenticación sin crypto.subtle, como en una página local de OBS', async (t) => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
+  Object.defineProperty(globalThis, 'crypto', { value: {}, configurable: true });
+  t.after(() => Object.defineProperty(globalThis, 'crypto', original));
+  assert.equal(await computeAuth('supersecretpassword', SALT, CHALLENGE),
+    '1Ct943GAT+6YQUUX47Ia/ncufilbe6+oD6lY+5kaCu4=');
+});
+
+test('calcula igual con contraseñas largas o con acentos', async () => {
+  // Valores de referencia calculados con hashlib de Python.
+  assert.equal(await computeAuth('contraseña muy larga ñandú '.repeat(5), 'sal', 'reto'), '4/bZhayF2WHswID39CvnzAEpZcREB8Vlfc1khcHnJ8Q=');
+  assert.equal(await computeAuth('', '', ''), 'XEB0z23rR/W2r5xf4+C70OQrlZb+iKxU1ca275h+DyA=');
+});
+
 test('se identifica al recibir el saludo', async () => {
   const { sockets, states } = await connected();
   assert.deepEqual(sockets[0].sent[0], {
