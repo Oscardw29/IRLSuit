@@ -1,6 +1,6 @@
 # IRLSuit: diseño
 
-Fecha: 2026-12-31. Estado: pendiente de aprobación.
+Fecha: 2026-12-31. Estado: aprobado el 2026-12-31.
 
 ## Qué es y para qué
 
