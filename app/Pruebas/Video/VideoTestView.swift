@@ -1,0 +1,80 @@
+import AVFoundation
+import SwiftUI
+import WebRTC
+
+struct VideoTestView: View {
+    private static let page = URL(string: "https://oscardw29.github.io/IRLSuit/fuente/")!
+
+    @AppStorage("video.link") private var savedLink = ""
+    @State private var test = VideoTest()
+    @Environment(\.openURL) private var openURL
+
+    /// El enlace se conserva entre aperturas para no tener que cambiarlo en OBS.
+    private var link: SessionLink? { URL(string: savedLink).flatMap(SessionLink.init(url:)) }
+
+    var body: some View {
+        List {
+            if let session = test.captureSession {
+                CameraPreview(session: session)
+                    .aspectRatio(16 / 9, contentMode: .fit)
+                    .listRowInsets(EdgeInsets())
+            }
+            Section("Transmisión") {
+                LabeledContent("Estado", value: stateText)
+                if !test.captureFormat.isEmpty { LabeledContent("Cámara", value: test.captureFormat) }
+                switch test.state {
+                case .live, .connecting:
+                    Button("Detener", role: .destructive) { Task { await test.stop() } }
+                default:
+                    Button("Iniciar") { if let link { Task { await test.start(link: link) } } }
+                }
+                if test.state == .denied {
+                    Text("Sin permiso de cámara o micrófono no se puede transmitir. Actívalos en Ajustes.")
+                    Button("Abrir Ajustes") { openURL(URL(string: UIApplication.openSettingsURLString)!) }
+                }
+            }
+            Section("Enlace para OBS") {
+                if let link {
+                    ShareLink("Compartir enlace con datos técnicos",
+                              item: URL(string: link.url(base: Self.page).absoluteString + "&diag=1")!)
+                }
+                Button("Crear un enlace nuevo") { renewLink() }.disabled(test.state == .live)
+            }
+            Section("Respuesta de OBS") {
+                Button("Ping") { test.ping() }.disabled(test.state != .live)
+                if let ms = test.pingMilliseconds { LabeledContent("Ida y vuelta", value: "\(ms) ms") }
+            }
+        }
+        .navigationTitle("Video a OBS")
+        .onAppear { if link == nil { renewLink() } }
+        .onDisappear { Task { await test.stop() } }
+    }
+
+    private var stateText: String {
+        switch test.state {
+        case .idle: "Detenido"
+        case .connecting: "Conectando…"
+        case .live: "Enviando"
+        case .denied: "Falta permiso"
+        case .failed(let reason): "Error: \(reason)"
+        }
+    }
+
+    private func renewLink() {
+        savedLink = SessionLink.random().url(base: Self.page).absoluteString
+    }
+}
+
+private struct CameraPreview: UIViewRepresentable {
+    let session: AVCaptureSession
+
+    func makeUIView(context: Context) -> RTCCameraPreviewView {
+        let view = RTCCameraPreviewView()
+        view.captureSession = session
+        return view
+    }
+
+    func updateUIView(_ view: RTCCameraPreviewView, context: Context) {
+        if view.captureSession !== session { view.captureSession = session }
+    }
+}

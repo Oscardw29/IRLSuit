@@ -8,11 +8,20 @@ settings:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.0.0"
     CURRENT_PROJECT_VERSION: "0"
+packages:
+  VDONinja:
+    path: ../Vendor/ninjasdk/swift
+  WebRTC:
+    url: https://github.com/stasel/WebRTC.git
+    minorVersion: 137.0.0
 targets:
   Pruebas:
     type: application
     platform: iOS
     sources: [Pruebas]
+    dependencies:
+      - package: VDONinja
+      - package: WebRTC
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.irlsuit.pruebas
