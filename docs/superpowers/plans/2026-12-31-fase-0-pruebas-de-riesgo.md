@@ -52,7 +52,7 @@
 
 ---
 
-### Tarea 1: App instalable con AltStore (prueba 1)
+### Task 1: App instalable con AltStore (prueba 1)
 
 **Files:** Create `app/project.yml`, `app/Pruebas/Info.plist`, `app/Pruebas/PruebasApp.swift`, `app/Pruebas/Install/*`, `app/PruebasTests/ProvisioningInfoTests.swift`, `scripts/altstore_source.py`, `scripts/test_altstore_source.py`, `.github/workflows/app.yml`, `docs/pruebas/fase-0-guia.md`
 
@@ -90,7 +90,7 @@ self.assertEqual(version["size"], os.path.getsize(ipa))
   - *Comprobar:* subir el contador a 5, anotar la caducidad, pulsar "Refresh All" en AltStore y volver a abrir.
 - [ ] **10. El usuario hace la prueba 1.** Pasa si en los dos iPhone la caducidad avanza y el contador sigue en 5. La renovación automática se observa los días siguientes y no frena las demás tareas. Si AltStore no instala o no renueva, se repite con SideStore; si tampoco, se detiene el plan y se replantea la forma de la app.
 
-### Tarea 2: Páginas fuente y puente
+### Task 2: Páginas fuente y puente
 
 **Files:** Create `web/vendor/*`, `web/common/link.js`, `web/common/obs.js`, `web/fuente/index.html`, `web/puente/index.html`, `web/tests/link.test.mjs`, `web/tests/obs.test.mjs`, `.github/workflows/pages.yml`
 
@@ -116,7 +116,7 @@ assert.equal(await computeAuth('supersecretpassword', 'lM1GncleQOaCu9lT1yeUZhFYn
 - [ ] **6. Flujo `pages.yml`:** pruebas de Node y publicación de `web/`. Commit y push.
 - [ ] **7. Paso del usuario** (PC, navegador): en `https://github.com/Oscardw29/IRLSuit/settings/pages`, sección "Build and deployment", poner **Source: GitHub Actions**. Esperado: el flujo queda en verde y `/fuente/` abre en blanco.
 
-### Tarea 3: El puente controla OBS (prueba 3)
+### Task 3: El puente controla OBS (prueba 3)
 
 **Files:** Create `tests/obs/run.sh`, `tests/obs/check.py`, `tests/obs/Pruebas.json`, `.github/workflows/obs.yml`. Modify `docs/pruebas/fase-0-guia.md`
 
@@ -129,7 +129,7 @@ assert.equal(await computeAuth('supersecretpassword', 'lM1GncleQOaCu9lT1yeUZhFYn
 - [ ] **5.** Commit, push y anotar ambos resultados. Si solo pasa la local, el puente se distribuye como archivo. Si no pasa ninguna, programa para Windows.
 - [ ] **6. Guía, prueba 3** (PC, OBS 33 o posterior): activar el servidor en Herramientas → Ajustes del servidor WebSocket, copiar la contraseña, agregar un panel de navegador personalizado con `https://oscardw29.github.io/IRLSuit/puente/`, pegar la contraseña y cambiar de escena desde el panel. Pasa si cambia en OBS.
 
-### Tarea 4: Video del iPhone a OBS (prueba 2)
+### Task 4: Video del iPhone a OBS (prueba 2)
 
 **Files:** Create `scripts/fetch_ninjasdk.sh`, `app/Pruebas/Video/SessionLink.swift`, `VideoTest.swift`, `VideoTestView.swift`, `app/PruebasTests/SessionLinkTests.swift`. Modify `app/project.yml`, `Info.plist`, `app.yml`, la guía
 
@@ -146,7 +146,7 @@ assert.equal(await computeAuth('supersecretpassword', 'lM1GncleQOaCu9lT1yeUZhFYn
 - [ ] **7. Guía, prueba 2:** *iPhone:* actualizar la app, compartir el enlace a la PC. *PC, OBS:* Fuentes → + → Navegador, pegar el enlace con `&diag=1`, ancho 1920, alto 1080. *iPhone:* apagar el Wi-Fi, usar datos móviles, Iniciar, 10 minutos, Ping.
 - [ ] **8. El usuario hace la prueba 2.** Pasa con 10 minutos seguidos a 25 fps o más, a 720p o más, y con respuesta al ping. Se anotan códec, ruta y latencia.
 
-### Tarea 5: Ray-Ban por Bluetooth Classic (prueba 4)
+### Task 5: Ray-Ban por Bluetooth Classic (prueba 4)
 
 **Files:** Create `app/Pruebas/Glasses/FrameMeter.swift`, `GlassesTest.swift`, `GlassesTestView.swift`, `app/PruebasTests/FrameMeterTests.swift`. Modify `app/project.yml`, `Info.plist`, `PruebasApp.swift`, la guía
 
@@ -163,7 +163,7 @@ assert.equal(await computeAuth('supersecretpassword', 'lM1GncleQOaCu9lT1yeUZhFYn
 - [ ] **7. Guía, prueba 4:** *iPhone, app Meta AI:* activar Modo desarrollador en los ajustes de las gafas. *iPhone, IRLSuit Pruebas:* registrar, conceder permiso, 5 minutos a 504×896 y 24 fps, y otros 5 con el micrófono activado. Si va por debajo de 15 fps, repetir a 360×640.
 - [ ] **8. El usuario hace la prueba 4.** 15 fps o más de promedio, sin cortes: pasa. Entre 7 y 15: decide el usuario viendo la imagen. Menos de 7, sin imagen o con cortes al activar el micrófono: plan B con Streamhand.
 
-### Tarea 6: Resultados y decisión
+### Task 6: Resultados y decisión
 
 **Files:** Create `docs/pruebas/fase-0-resultados.md`. Modify la especificación
 

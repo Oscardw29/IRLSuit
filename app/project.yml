@@ -1,0 +1,39 @@
+name: IRLSuitPruebas
+options:
+  bundleIdPrefix: com.irlsuit
+  deploymentTarget:
+    iOS: "26.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.0.0"
+    CURRENT_PROJECT_VERSION: "0"
+targets:
+  Pruebas:
+    type: application
+    platform: iOS
+    sources: [Pruebas]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.irlsuit.pruebas
+        INFOPLIST_FILE: Pruebas/Info.plist
+        GENERATE_INFOPLIST_FILE: false
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  PruebasTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [PruebasTests]
+    dependencies:
+      - target: Pruebas
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: true
+schemes:
+  Pruebas:
+    build:
+      targets:
+        Pruebas: all
+        PruebasTests: [test]
+    test:
+      targets: [PruebasTests]
