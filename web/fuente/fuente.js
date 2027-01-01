@@ -1,5 +1,8 @@
+import { preferH264 } from '../common/codec.js';
 import { parseSessionLink } from '../common/link.js';
 import { Receiver } from '../common/receiver.js';
+
+window.RTCPeerConnection = preferH264(window.RTCPeerConnection, () => RTCRtpReceiver.getCapabilities('video').codecs);
 
 const video = document.querySelector('video');
 const diag = document.querySelector('#diag');

@@ -18,9 +18,13 @@ final class VideoTest {
     private(set) var audioInput = ""
     private(set) var microphoneLevel: Double?
     private(set) var levelInOBS: Double?
+    private(set) var sending: SendingSample?
+    /// El momento con menos fotogramas por segundo desde que se inició.
+    private(set) var worst: SendingSample?
     private(set) var captureSession: AVCaptureSession?
 
     @ObservationIgnored private var vdo: VDONinja?
+    @ObservationIgnored private var startedAt: Date?
     @ObservationIgnored private var capturer: RTCCameraVideoCapturer?
 
     func start(link: SessionLink) async {
@@ -34,6 +38,8 @@ final class VideoTest {
         isHeardInOBS = nil
         microphoneLevel = nil
         levelInOBS = nil
+        sending = nil
+        worst = nil
 
         var options = VDONinjaOptions(password: link.key, label: "IRLSuit")
         options.salt = "vdo.ninja"
@@ -50,7 +56,7 @@ final class VideoTest {
                 self?.pingMilliseconds = elapsed
                 self?.isHeardInOBS = sound
                 self?.levelInOBS = level
-                self?.measureMicrophone(peer: peer)
+                self?.measure(peer: peer)
             }
         }
 
@@ -68,7 +74,9 @@ final class VideoTest {
             _ = try await vdo.publish(tracks: [audio, video], streamId: link.stream, room: link.room)
             guard self.vdo === vdo else { return } // se pulsó Detener mientras conectaba
             state = .live
+            startedAt = .now
             audioInput = AudioDiagnostics.input
+            watch(vdo)
             UIApplication.shared.isIdleTimerDisabled = true
         } catch {
             guard self.vdo === vdo else { return }
@@ -93,12 +101,34 @@ final class VideoTest {
         vdo?.sendData(["type": "ping", "t": (Date().timeIntervalSince1970 * 1000).rounded()])
     }
 
-    private func measureMicrophone(peer: String?) {
+    /// Mide cada 2 segundos mientras se transmite; la respuesta de OBS dispara la medición.
+    private func watch(_ vdo: VDONinja) {
+        Task { [weak self] in
+            while let self, self.vdo === vdo {
+                self.ping()
+                try? await Task.sleep(for: .seconds(2))
+            }
+        }
+    }
+
+    private func record(_ sample: SendingSample?) {
+        guard state == .live, let sample else { return }
+        sending = sample
+        // Los primeros segundos siempre son lentos: no cuentan como peor momento.
+        guard let startedAt, Date.now.timeIntervalSince(startedAt) > 10 else { return }
+        if sample.fps < (worst?.fps ?? .infinity) { worst = sample }
+    }
+
+    private func measure(peer: String?) {
         audioInput = AudioDiagnostics.input
         guard let peer, let pc = vdo?.connection(peer)?.pc else { return }
         pc.statistics { [weak self] report in
             let level = AudioDiagnostics.microphoneLevel(in: report)
-            Task { @MainActor in self?.microphoneLevel = level }
+            let sample = SendingSample(report: report)
+            Task { @MainActor in
+                self?.microphoneLevel = level
+                self?.record(sample)
+            }
         }
     }
 

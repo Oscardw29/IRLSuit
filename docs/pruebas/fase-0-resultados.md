@@ -36,3 +36,5 @@ Con OBS 33.1.0 oficial en Windows, OBS WebSocket 5.7.6 y Chromium 150, en `tests
 
 - **Códec variable:** entre un inicio y otro cambia entre VP8 y H.264. La causa está sin investigar. Hay que fijar H.264, que el iPhone codifica por hardware, y dejar VP8 solo de reserva.
 - **Resolución variable:** WebRTC la ajusta según la red. Hay que dar un bitrate inicial y máximo acordes a la resolución elegida.
+- **Sonido en cero:** con la versión 0.0.4 el video llega a OBS pero el nivel del micrófono es 0 %. La 0.0.5 abre el micrófono de forma explícita y muestra el nivel en los dos extremos.
+- **Caídas a 2-5 fps durante unos segundos:** causa sin confirmar. La 0.0.5 muestra si frena la red o el procesador y guarda el peor momento. La página de OBS ya pide H.264 primero.

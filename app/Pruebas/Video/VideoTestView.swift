@@ -33,6 +33,24 @@ struct VideoTestView: View {
                     Button("Abrir Ajustes") { openURL(URL(string: UIApplication.openSettingsURLString)!) }
                 }
             }
+            if let now = test.sending {
+                Section {
+                    LabeledContent("Ahora", value: now.summary)
+                    LabeledContent("Freno", value: now.reasonText)
+                    LabeledContent("Temperatura", value: now.temperature)
+                    if let worst = test.worst {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Peor momento, \(worst.date.formatted(date: .omitted, time: .standard))")
+                            Text("\(worst.summary). Freno: \(worst.reasonText). Temperatura: \(worst.temperature).")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                } header: {
+                    Text("Envío")
+                } footer: {
+                    Text("El freno dice por qué el iPhone baja la calidad: la red, el procesador o nada.")
+                }
+            }
             Section("Enlace para OBS") {
                 if let link {
                     ShareLink("Compartir enlace con datos técnicos",
@@ -50,7 +68,7 @@ struct VideoTestView: View {
             } header: {
                 Text("Respuesta de OBS")
             } footer: {
-                Text("Toca Ping mientras hablas: el nivel se mide en ese instante.")
+                Text("Se mide solo cada 2 segundos. Habla y mira si sube el nivel.")
             }
         }
         .navigationTitle("Video a OBS")
