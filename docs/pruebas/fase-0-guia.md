@@ -116,18 +116,23 @@ La PC debe estar encendida, con AltServer abierto y en el mismo Wi-Fi que el iPh
 
 ### F. Comprobar (en el iPhone)
 
-1. Abre **IRLSuit Pruebas → 1. Instalación**. Anota el día y la hora de **Caduca**.
-2. Toca **Sumar 1** hasta que el contador marque **5**.
-3. Abre AltStore, pestaña **My Apps**, y toca **Refresh All**.
-4. Vuelve a abrir IRLSuit Pruebas y mira **Caduca** y el contador.
+1. Abre **IRLSuit Pruebas → 1. Instalación**. Anota la fecha de **Caduca** y el número del **Contador**. Toca **Sumar 1** unas cuantas veces; el número exacto da igual.
+2. Abre AltStore, pestaña **My Apps**. Junto a IRLSuit Pruebas hay un botón con los días que le quedan.
+3. Toca **Refresh All** y espera a que termine sin errores.
+4. Vuelve a abrir IRLSuit Pruebas: el contador debe seguir igual.
 
-**Pasa si** la caducidad avanzó y el contador sigue en 5. Si renuevas el mismo día, solo cambia la hora.
+**No te fijes en si cambia la fecha de Caduca dentro de IRLSuit Pruebas.** Puede quedarse en la fecha de instalación aunque la renovación haya funcionado. Los días que cuentan son los de AltStore.
+
+**Pasa si** se cumplen las dos cosas:
+
+- Uno o dos días después, al tocar **Refresh All**, AltStore vuelve a marcar **7 días**.
+- Pasada la fecha de **Caduca** que anotaste, la app **sigue abriendo** y conserva el contador.
 
 ### Ahora, el iPhone 2
 
 Desconecta el iPhone 1, conecta el iPhone 2 y repite **desde la parte B hasta la F**, con la misma PC y el mismo Apple ID. La parte A no se repite. El iPhone 1 conserva su app.
 
-En los días siguientes, abre la app de vez en cuando con la PC encendida y en el mismo Wi-Fi: la fecha de **Caduca** debería avanzar sola en los dos.
+En los días siguientes, abre la app de vez en cuando con la PC encendida y en el mismo Wi-Fi: en AltStore, los días deberían volver a **7** solos en los dos.
 
 ## Prueba 2: video del iPhone a OBS
 
