@@ -21,6 +21,9 @@ struct VideoTestView: View {
             }
             Section("Transmisión") {
                 LabeledContent("Estado", value: stateText)
+                if let error = test.audioError {
+                    Text("Sin sonido: iOS no dio el micrófono (\(error)) Cierra llamadas y otras apps que usen audio, toca Detener y luego Iniciar.")
+                }
                 if !test.captureFormat.isEmpty { LabeledContent("Cámara", value: test.captureFormat) }
                 switch test.state {
                 case .live, .connecting:

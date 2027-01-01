@@ -16,6 +16,7 @@ final class VideoTest {
     private(set) var captureFormat = ""
     /// Entrada de audio en uso y nivel que capta, para saber de qué lado se pierde el sonido.
     private(set) var audioInput = ""
+    private(set) var audioError: String?
     private(set) var microphoneLevel: Double?
     private(set) var levelInOBS: Double?
     private(set) var sending: SendingSample?
@@ -60,6 +61,8 @@ final class VideoTest {
             }
         }
 
+        audioError = await AudioDiagnostics.activate()
+        guard self.vdo === vdo else { return }
         do {
             let source = vdo.factory.videoSource()
             let capturer = RTCCameraVideoCapturer(delegate: source)
@@ -67,7 +70,6 @@ final class VideoTest {
             captureSession = capturer.captureSession
             try await startCamera(capturer)
 
-            try AudioDiagnostics.activate()
             let video = vdo.factory.videoTrack(with: source, trackId: "cam")
             let audio = vdo.factory.audioTrack(with: vdo.factory.audioSource(with: nil), trackId: "mic")
             try await vdo.connect()
