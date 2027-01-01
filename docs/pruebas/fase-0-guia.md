@@ -2,14 +2,6 @@
 
 Cada paso dice en qué equipo se hace. Si algo no sale como dice aquí, anota el texto exacto del error o toma una captura y sigue con la siguiente prueba.
 
-## Antes de empezar: publicar las páginas
-
-Hace falta para las pruebas 2 y 3. Se hace una sola vez, en el navegador de la PC, con tu cuenta de GitHub iniciada:
-
-1. Abre `https://github.com/Oscardw29/IRLSuit/settings/pages`
-2. En **Build and deployment**, abre la lista **Source** y elige **GitHub Actions**. Se guarda solo.
-3. Avísame, para que yo lance la publicación y compruebe que quedó.
-
 ## Prueba 1: instalar y renovar la app con AltStore
 
 Usa el mismo Apple ID gratis en los dos iPhone. AltStore envía la contraseña solo a Apple; si prefieres, crea un Apple ID aparte para esto.

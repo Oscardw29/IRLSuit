@@ -1,12 +1,12 @@
 # Resultados de la fase 0
 
-Actualizado: 2026-12-31. Pasos de cada prueba: [guía](fase-0-guia.md).
+Actualizado: 2027-01-01. Pasos de cada prueba: [guía](fase-0-guia.md).
 
 | Prueba | Estado | Decisión |
 |---|---|---|
 | 1. AltStore en los dos iPhone | Pendiente del usuario | — |
 | 2. Video del iPhone a OBS | Parte automática superada; falta con iPhone y datos móviles | — |
-| 3. Controlar OBS desde una página | Superada como archivo local; falta la página publicada | El programa para Windows no hace falta |
+| 3. Controlar OBS desde una página | Superada en OBS 33 de prueba, publicada y como archivo local; falta el panel en la PC del usuario | Página publicada, con el archivo local de reserva. El programa para Windows no hace falta. |
 | 4. Ray-Ban por Bluetooth Classic | Pendiente del usuario | — |
 
 ## Comprobado en automático
@@ -17,7 +17,7 @@ Con OBS 33.1.0 oficial en Windows, OBS WebSocket 5.7.6 y Chromium 150, en `tests
 - **Reconexión:** con un servidor simulado, cerrar la app a la fuerza y reabrirla recupera el video, y perder solo la señalización no lo corta ni lo duplica.
 - **App:** compila con los SDK de VDO.Ninja y de Meta, abre en el simulador y sus pruebas pasan. Las gafas no tienen prueba automática.
 - **Página puente abierta como archivo local:** cambia la escena de su propio OBS. Al principio falló porque Chromium no da `crypto.subtle` a las páginas locales; el cálculo de la contraseña ya no depende de eso.
-- **Página puente publicada en internet:** sin probar. Necesita GitHub Pages activado, y puede que Chromium 150 no le permita conectarse a la propia PC.
+- **Página puente publicada en internet:** también cambia la escena. Chromium 150 bloquea que un sitio de internet hable con la propia PC, pero [OBS hizo una excepción para WebSocket](https://github.com/obsproject/obs-browser/pull/538). Sus desarrolladores planean pedir permiso al usuario en una versión futura, así que `tests/obs` debe repetirse con cada versión grande de OBS.
 
 ## Mediciones del usuario
 
