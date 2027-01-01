@@ -207,7 +207,7 @@ El audio sigue al aire si iOS lo permite. El video se va con fade, porque iOS ap
 - Meta no publica cifras para esta vía y avisa de menos resolución y fps. Hay reportes de terceros muy dispares, desde 7 fps. Se pide 504×896 y se mide en la fase 0.
 - Su imagen siempre es vertical. En una sesión 16:9 se verá centrada, con los lados transparentes en OBS.
 - El micrófono de las gafas no se ofrece mientras ellas son la cámara.
-- Requieren la app Meta AI con el modo desarrollador activado, que puede apagarse tras actualizar las gafas.
+- Requieren la app Meta AI con el modo desarrollador activado, que puede apagarse tras actualizar las gafas. Desde diciembre de 2026, Meta exige además una cuenta de desarrollador verificada con identificación para activarlo.
 - Según otro proyecto, las gafas solo admiten una app externa registrada a la vez: al usar IRLSuit habría que quitar Streamhand, y al revés.
 - **Plan B:** la app Streamhand, que ya transmite desde estas gafas y se lleva a OBS con un enlace. Ese enlace es de su plan de pago y las gafas no aparecerían en la lista de cámaras de IRLSuit.
 

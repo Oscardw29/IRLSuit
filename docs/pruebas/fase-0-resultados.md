@@ -7,7 +7,7 @@ Actualizado: 2027-01-01. Pasos de cada prueba: [guía](fase-0-guia.md).
 | 1. AltStore en los dos iPhone | Se instala en los dos iPhone. En el primero conserva los datos tras Refresh All. Falta la comprobación en el segundo y confirmar la renovación en los dos. | — |
 | 2. Video del iPhone a OBS | El video del iPhone llega a OBS. Falta confirmar sonido, datos móviles y 10 minutos seguidos | — |
 | 3. Controlar OBS desde una página | Superada en OBS 33 de prueba, publicada y como archivo local; falta el panel en la PC del usuario | Página publicada, con el archivo local de reserva. El programa para Windows no hace falta. |
-| 4. Ray-Ban por Bluetooth Classic | Pendiente del usuario | — |
+| 4. Ray-Ban por Bluetooth Classic | Frenada: Meta exige [cuenta de desarrollador verificada](https://developers.meta.com/blog/submissions-open-ai-glasses/) para el modo desarrollador desde el 9 de diciembre de 2026 | El usuario decide si se verifica. No frena las fases 1 a 4. |
 
 ## Comprobado en automático
 

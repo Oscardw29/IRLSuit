@@ -237,7 +237,14 @@ Carga las gafas al menos al 50 %. Si tienes Streamhand registrada con las gafas,
 
 ### A. En el iPhone, app Meta AI
 
-1. Abre los ajustes de tus gafas y activa **Modo desarrollador** (Developer Mode). Si no aparece, actualiza la app y las gafas.
+Desde diciembre de 2026, Meta exige una **cuenta de desarrollador verificada** para activar el modo desarrollador. Es gratis, pero según guías de terceros pide una identificación con foto y una selfi, y ser mayor de 18 años. Hazlo solo en el sitio oficial de Meta y no mandes tus documentos a nadie más.
+
+1. *PC, navegador:* entra a `https://wearables.developer.meta.com/` con **la misma cuenta de Meta que usas en la app Meta AI**.
+2. Regístrate como desarrollador y completa la verificación de identidad.
+3. Si usas otra cuenta en Meta AI, agrégala ahí como cuenta de prueba.
+4. *iPhone, app Meta AI:* **Ajustes → Información de la app**, toca cinco veces el número de versión y activa **Modo desarrollador**.
+
+Si prefieres no verificarte, salta esta prueba: el plan B es Streamhand.
 
 ### B. En el iPhone, IRLSuit Pruebas → 4. Gafas
 
