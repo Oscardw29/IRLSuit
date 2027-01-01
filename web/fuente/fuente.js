@@ -9,6 +9,8 @@ const diag = document.querySelector('#diag');
 const link = parseSessionLink(location.hash);
 const showDiag = link?.diag || /[#&]diag=1/.test(location.hash);
 
+// La publicación añade ?v=<versión> a cada archivo; así se ve si OBS cargó la última.
+const version = new URL(import.meta.url).searchParams.get('v') ?? 'local';
 let status = 'Conectando';
 
 function setStatus(text) {
@@ -18,7 +20,7 @@ function setStatus(text) {
 
 function render(details = []) {
   diag.hidden = !showDiag;
-  diag.textContent = [status, ...details].join('\n');
+  diag.textContent = [status, ...details, `Página ${version}`].join('\n');
 }
 
 async function start({ room, stream, key }) {

@@ -28,6 +28,12 @@ jobs:
         with:
           node-version: 22
       - run: node --test web/tests/*.test.mjs
+      - name: Marcar la versión para que OBS no use archivos guardados
+        run: |
+          v=${GITHUB_SHA::7}
+          sed -i -E "s/(src=\"[^\"]+\.js)\"/\1?v=$v\"/" web/*/index.html
+          sed -i -E "s/(from '[^']+\.js)'/\1?v=$v'/" web/*/*.js
+          grep -rn "?v=$v" web --include=*.html --include=*.js
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web
