@@ -36,5 +36,5 @@ Con OBS 33.1.0 oficial en Windows, OBS WebSocket 5.7.6 y Chromium 150, en `tests
 
 - **Cambio de H.264 a VP8 a media transmisión, con caída de fps:** lo vio el usuario en la página 6edb5c1, que ya pedía H.264 primero. Hipótesis: Chromium anuncia H.264 de nivel 3.1 (720p a 30 fps) y el codificador del iPhone falla al subir a 1080p. Desde que la página anuncia nivel 5.2 (ce8be3a), el usuario confirma que se mantiene en H.264 también a 1920×1080.
 - **Resolución variable:** WebRTC la ajusta según la red. Hay que dar un bitrate inicial y máximo acordes a la resolución elegida. El usuario ve que baja a 720p con mucho movimiento. Añadir en ajustes qué priorizar: nitidez (resolución fija) o fluidez.
-- **Sonido en cero:** con la versión 0.0.4 el video llega a OBS pero el nivel del micrófono es 0 %. La 0.0.6 abre el micrófono de forma explícita y muestra el nivel en los dos extremos.
-- **Caídas a 2-5 fps durante unos segundos:** causa sin confirmar. La 0.0.6 muestra si frena la red o el procesador y guarda el peor momento. La página de OBS ya pide H.264 primero.
+- **Sonido en cero:** con la versión 0.0.4 el video llega a OBS pero el nivel del micrófono es 0 %. La 0.0.7 abre el micrófono de forma explícita y muestra el nivel en los dos extremos.
+- **Caídas a 2-5 fps durante unos segundos:** causa sin confirmar. La 0.0.7 muestra si frena la red o el procesador y guarda el peor momento. La página de OBS ya pide H.264 primero.

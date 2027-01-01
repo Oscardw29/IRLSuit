@@ -87,6 +87,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Apunta a la rama y no al commit: si los flujos cambiaron mientras la compilación
+          # esperaba en la cola, GitHub rechaza con 403 una etiqueta en el commit viejo.
           gh release create "$TAG" build/IRLSuitPruebas.ipa build/apps.json \
-            --target "$GITHUB_SHA" --latest --title "Pruebas $VERSION" \
-            --notes "App de pruebas de la fase 0. Se instala con AltStore; ver docs/pruebas/fase-0-guia.md."
+            --target "$GITHUB_REF_NAME" --latest --title "Pruebas $VERSION" \
+            --notes "App de pruebas de la fase 0. Se instala con AltStore; ver docs/pruebas/fase-0-guia.md. Compilada desde $GITHUB_SHA."
