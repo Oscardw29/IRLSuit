@@ -14,6 +14,10 @@ final class VideoTest {
     /// Lo que dice la página de OBS sobre el sonido; `nil` hasta el primer ping.
     private(set) var isHeardInOBS: Bool?
     private(set) var captureFormat = ""
+    /// Entrada de audio en uso y nivel que capta, para saber de qué lado se pierde el sonido.
+    private(set) var audioInput = ""
+    private(set) var microphoneLevel: Double?
+    private(set) var levelInOBS: Double?
     private(set) var captureSession: AVCaptureSession?
 
     @ObservationIgnored private var vdo: VDONinja?
@@ -28,6 +32,8 @@ final class VideoTest {
         state = .connecting
         pingMilliseconds = nil
         isHeardInOBS = nil
+        microphoneLevel = nil
+        levelInOBS = nil
 
         var options = VDONinjaOptions(password: link.key, label: "IRLSuit")
         options.salt = "vdo.ninja"
@@ -38,9 +44,13 @@ final class VideoTest {
                   let sent = (message["t"] as? NSNumber)?.doubleValue else { return }
             let elapsed = Int(Date().timeIntervalSince1970 * 1000 - sent)
             let sound = message["sound"] as? Bool
+            let level = (message["level"] as? NSNumber)?.doubleValue
+            let peer = event.uuid
             Task { @MainActor in
                 self?.pingMilliseconds = elapsed
                 self?.isHeardInOBS = sound
+                self?.levelInOBS = level
+                self?.measureMicrophone(peer: peer)
             }
         }
 
@@ -51,12 +61,14 @@ final class VideoTest {
             captureSession = capturer.captureSession
             try await startCamera(capturer)
 
+            try AudioDiagnostics.activate()
             let video = vdo.factory.videoTrack(with: source, trackId: "cam")
             let audio = vdo.factory.audioTrack(with: vdo.factory.audioSource(with: nil), trackId: "mic")
             try await vdo.connect()
             _ = try await vdo.publish(tracks: [audio, video], streamId: link.stream, room: link.room)
             guard self.vdo === vdo else { return } // se pulsó Detener mientras conectaba
             state = .live
+            audioInput = AudioDiagnostics.input
             UIApplication.shared.isIdleTimerDisabled = true
         } catch {
             guard self.vdo === vdo else { return }
@@ -72,12 +84,22 @@ final class VideoTest {
         await vdo?.disconnect()
         await vdo?.dispose()
         vdo = nil
+        AudioDiagnostics.deactivate()
         UIApplication.shared.isIdleTimerDisabled = false
         state = .idle
     }
 
     func ping() {
         vdo?.sendData(["type": "ping", "t": (Date().timeIntervalSince1970 * 1000).rounded()])
+    }
+
+    private func measureMicrophone(peer: String?) {
+        audioInput = AudioDiagnostics.input
+        guard let peer, let pc = vdo?.connection(peer)?.pc else { return }
+        pc.statistics { [weak self] report in
+            let level = AudioDiagnostics.microphoneLevel(in: report)
+            Task { @MainActor in self?.microphoneLevel = level }
+        }
     }
 
     private struct NoCamera: LocalizedError {

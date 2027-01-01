@@ -94,14 +94,17 @@ test('el adiós tardío de una conexión vieja no tapa el video nuevo', () => {
   assert.equal(s.statuses.at(-1), 'Sin señal');
 });
 
-test('responde al ping y dice si se oye', () => {
+test('responde al ping y dice si se oye y a qué nivel', async () => {
   const s = setup();
+  s.receiver.soundLevel = async () => 0.25;
   s.phoneSends('tel-1');
   s.emit('dataReceived', { uuid: 'tel-1', data: { type: 'ping', t: 7 } });
+  await flush();
   s.video.muted = true;
   s.emit('dataReceived', { uuid: 'tel-1', data: { type: 'ping', t: 8 } });
+  await flush();
   assert.deepEqual(s.vdo.sent, [
-    [{ type: 'pong', t: 7, sound: true }, 'tel-1'],
-    [{ type: 'pong', t: 8, sound: false }, 'tel-1'],
+    [{ type: 'pong', t: 7, sound: true, level: 0.25 }, 'tel-1'],
+    [{ type: 'pong', t: 8, sound: false, level: 0.25 }, 'tel-1'],
   ]);
 });

@@ -40,10 +40,17 @@ struct VideoTestView: View {
                 }
                 Button("Crear un enlace nuevo") { renewLink() }.disabled(test.state == .live)
             }
-            Section("Respuesta de OBS") {
+            Section {
                 Button("Ping") { test.ping() }.disabled(test.state != .live)
+                if !test.audioInput.isEmpty { LabeledContent("Micrófono en uso", value: test.audioInput) }
+                if let level = test.microphoneLevel { LabeledContent("Nivel en el iPhone", value: percent(level)) }
+                if let level = test.levelInOBS { LabeledContent("Nivel en OBS", value: percent(level)) }
                 if let ms = test.pingMilliseconds { LabeledContent("Ida y vuelta", value: "\(ms) ms") }
                 if let heard = test.isHeardInOBS { LabeledContent("Sonido en OBS", value: heard ? "Llega" : "No llega") }
+            } header: {
+                Text("Respuesta de OBS")
+            } footer: {
+                Text("Toca Ping mientras hablas: el nivel se mide en ese instante.")
             }
         }
         .navigationTitle("Video a OBS")
@@ -59,6 +66,10 @@ struct VideoTestView: View {
         case .denied: "Falta permiso"
         case .failed(let reason): "Error: \(reason)"
         }
+    }
+
+    private func percent(_ level: Double) -> String {
+        level.formatted(.percent.precision(.fractionLength(1)))
     }
 
     private func renewLink() {

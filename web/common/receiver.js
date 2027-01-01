@@ -47,13 +47,23 @@ export class Receiver {
       const frozen = this.publisher && this.#now() - this.#lastFrame > FROZEN_MS;
       if (detail?.streamID === stream && frozen) this.view();
     });
-    vdo.addEventListener('dataReceived', ({ detail }) => {
-      if (detail.data?.type === 'ping') vdo.sendData({ type: 'pong', t: detail.data.t, sound: this.hasSound }, detail.uuid);
+    vdo.addEventListener('dataReceived', async ({ detail }) => {
+      if (detail.data?.type !== 'ping') return;
+      const sound = this.hasSound;
+      const level = await this.soundLevel().catch(() => 0);
+      vdo.sendData({ type: 'pong', t: detail.data.t, sound, level }, detail.uuid);
     });
   }
 
   view() {
     this.#vdo.view(this.#stream, { audio: true, video: true, label: 'OBS' }).catch(() => {});
+  }
+
+  /** Nivel del sonido que llega, de 0 a 1. */
+  async soundLevel() {
+    const pc = this.#vdo.connections.get(this.publisher)?.viewer?.pc;
+    const stats = pc ? [...(await pc.getStats()).values()] : [];
+    return stats.find((s) => s.type === 'inbound-rtp' && s.kind === 'audio')?.audioLevel ?? 0;
   }
 
   get hasSound() {

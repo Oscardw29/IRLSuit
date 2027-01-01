@@ -60,6 +60,16 @@ for (const [codec, wait] of [['h264', 25_000], ['vp8', 4_000]]) {
   await phone.evaluate(() => vdo.sendData({ type: 'ping', t: Date.now() }));
   const ponged = await waitFor(() => phone.evaluate(() => window.pong !== null), 5);
   const sound = await phone.evaluate(() => window.pong?.sound === true);
+  // El tono de prueba de Chrome es intermitente: se pregunta varias veces.
+  const level = await phone.evaluate(async () => {
+    let max = 0;
+    for (let i = 0; i < 15; i++) {
+      vdo.sendData({ type: 'ping', t: Date.now() });
+      await new Promise((r) => setTimeout(r, 200));
+      max = Math.max(max, window.pong?.level ?? 0);
+    }
+    return max;
+  });
   const used = await phone.evaluate(async () => {
     for (const { publisher } of vdo.connections.values()) {
       const stats = [...(await publisher.pc.getStats()).values()];
@@ -71,9 +81,9 @@ for (const [codec, wait] of [['h264', 25_000], ['vp8', 4_000]]) {
   const vanished = await waitFor(async () => (await opaque(name, `${name}-al-cortar`)) === 0, 40);
 
   report(`Video ${codec} (${used}): antes ${before === 0 ? 'transparente' : 'NO transparente'}, ` +
-    `${appeared ? 'aparece' : 'NO aparece'}, ping ${ponged ? 'responde' : 'NO responde'}, sonido ${sound ? 'activo' : 'INACTIVO'}, ` +
+    `${appeared ? 'aparece' : 'NO aparece'}, ping ${ponged ? 'responde' : 'NO responde'}, sonido ${sound ? 'activo' : 'INACTIVO'} (nivel ${Math.round(level * 100)} %), ` +
     `al cortar ${vanished ? 'transparente' : 'NO transparente'}`);
-  ok &&= before === 0 && appeared && ponged && sound && vanished;
+  ok &&= before === 0 && appeared && ponged && sound && level > 0 && vanished;
   await obs.request('RemoveInput', { inputName: name });
 }
 await browser.close();
