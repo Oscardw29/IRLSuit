@@ -168,6 +168,7 @@ Los marcados con ✔ nos pasaron y se resolvieron así.
 - Ese iPhone ya debe tener IRLSuit Pruebas instalada (prueba 1). No necesita cable.
 - La PC debe tener OBS abierto e internet. El iPhone usará **datos móviles**: 10 minutos pueden gastar unos 200 a 450 MB.
 - No hace falta iniciar directo en Twitch ni en ninguna plataforma. Basta con ver la imagen en OBS.
+- **No estés en una llamada** en ese iPhone, tampoco de WhatsApp o Discord: iOS no da el micrófono a dos apps y el sonido queda en 0 %.
 - Mantén la app abierta y la pantalla encendida: si sales de la app, iOS apaga la cámara.
 
 Necesitas la versión de IRLSuit Pruebas que tiene la opción **2. Video a OBS**. Si no la ves, actualiza la app en AltStore, pestaña **My Apps**.

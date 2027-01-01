@@ -197,6 +197,7 @@ El audio sigue al aire si iOS lo permite. El video se va con fade, porque iOS ap
 
 ### Audio
 
+- Durante una llamada, iOS no da el micrófono a otra app. El video sigue, la app avisa que el micrófono está ocupado y el sonido vuelve solo al terminar la llamada.
 - El micrófono elegido se respeta aunque se conecte otro. Si se desconecta, se avisa y se usa el del iPhone.
 - **Latencia** tiene tres niveles: baja, equilibrada (inicial) y estable. Ajusta el búfer del teléfono y el de la página en OBS. Más latencia aguanta mejor una red mala.
 - Si iOS no permite ajustar la ganancia de un micrófono, se aplica por software.
