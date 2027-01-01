@@ -160,7 +160,7 @@ Arriba, un indicador pequeño muestra estado, calidad de red y tiempo al aire.
 
 | Sección | Opciones |
 |---|---|
-| Video | Resolución (720p, 1080p, 4K si la cámara puede), fps (24, 30, 60), bitrate máximo, estabilización |
+| Video | Resolución (720p, 1080p, 4K si la cámara puede), fps (24, 30, 60), bitrate máximo, estabilización, y qué cuidar cuando la red no alcanza: fluidez (inicial, baja la resolución) o nitidez (mantiene la resolución, bajan los fps) |
 | Cámara | Zoom, ISO, exposición, enfoque y balance de blancos; los cuatro últimos con botón Auto. Cámaras A y B. |
 | Orientación | "Rotar automáticamente" (activado). Desactivado, conserva la relación de aspecto del momento. |
 | Audio | Entrada, ganancia, cancelación de ruido, puerta de ruido, cancelación de eco, frecuencia, latencia |
