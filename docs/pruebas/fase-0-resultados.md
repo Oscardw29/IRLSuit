@@ -24,7 +24,7 @@ Con OBS 33.1.0 oficial en Windows, OBS WebSocket 5.7.6 y Chromium 150, en `tests
 | Dato | Valor |
 |---|---|
 | Versión de iOS (iPhone 1 / iPhone 2) | |
-| Prueba 1: caducidad antes → después, contador | iPhone 1: caduca el 2027-01-08 a las 16:47, igual tras Refresh All el mismo día; contador 128 → 128. La fecha sale del perfil incluido al instalar, que AltStore posiblemente no toca al renovar. |
+| Prueba 1: caducidad antes → después, contador | iPhone 1: caduca el 2027-01-08 a las 16:47, igual tras Refresh All el mismo día; contador 128 → 128. iPhone 2: caduca el 2027-01-08 a las 17:12; contador sin anotar. La fecha sale del perfil incluido al instalar, que AltStore posiblemente no toca al renovar. |
 | Prueba 2: resolución, fps, códec, ruta, latencia, cortes | |
 | Prueba 2: ida y vuelta del ping y si se oye en OBS | |
 | Prueba 3: ¿cambia de escena desde el panel? | |
