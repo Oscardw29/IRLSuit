@@ -239,10 +239,13 @@ Carga las gafas al menos al 50 %. Si tienes Streamhand registrada con las gafas,
 
 Desde diciembre de 2026, Meta exige una **cuenta de desarrollador verificada** para activar el modo desarrollador. Es gratis, pero según guías de terceros pide una identificación con foto y una selfi, y ser mayor de 18 años. Hazlo solo en el sitio oficial de Meta y no mandes tus documentos a nadie más.
 
-1. *PC, navegador:* entra a `https://wearables.developer.meta.com/` con **la misma cuenta de Meta que usas en la app Meta AI**.
-2. Regístrate como desarrollador y completa la verificación de identidad.
-3. Si usas otra cuenta en Meta AI, agrégala ahí como cuenta de prueba.
-4. *iPhone, app Meta AI:* **Ajustes → Información de la app**, toca cinco veces el número de versión y activa **Modo desarrollador**.
+1. *PC, navegador:* entra a `https://wearables.developer.meta.com/` con tu cuenta personal de Meta. La pantalla que pide un correo "de la organización" es para empresas: vuelve atrás.
+2. *PC:* abre **Team → Verification** y, en **Individual Verification**, pulsa **Verify my identity**. Primero mira si tu país está en la lista: hay reportes de que solo admite 22.
+3. *PC o teléfono:* sigue los pasos de **Persona**, la empresa que verifica para Meta. Pide una identificación oficial original y vigente, y posiblemente una selfi. Meta dice que la mayoría se resuelve en minutos.
+4. *PC:* cuando diga que estás verificado, abre **Team → Members** y pulsa **Connect** en tu fila, bajo **Meta account**. Escribe el correo de la cuenta que usas en Meta AI, pulsa **Get link**, abre ese enlace con esa cuenta y acepta. Debe decir **Connected**.
+5. *iPhone, app Meta AI:* **Ajustes → Información de la app**, toca cinco veces el número de versión y activa **Modo desarrollador**.
+
+La verificación individual solo permite **una cuenta de Meta** de prueba.
 
 Si prefieres no verificarte, salta esta prueba: el plan B es Streamhand.
 
