@@ -2,54 +2,132 @@
 
 Cada paso dice en qué equipo se hace. Si algo no sale como dice aquí, anota el texto exacto del error o toma una captura y sigue con la siguiente prueba.
 
+## Las cuatro pruebas en pocas palabras
+
+| Prueba | Para qué sirve | Qué usas |
+|---|---|---|
+| 1. Instalar | Poner la app en los iPhone sin pagar a Apple y ver que se renueva | PC, cable, los dos iPhone |
+| 2. Video | Ver la cámara del iPhone en OBS con datos móviles | PC con OBS, un iPhone |
+| 3. Control | Cambiar escenas de OBS desde un panel | Solo la PC con OBS |
+| 4. Gafas | Ver si las Ray-Ban dan una imagen fluida | Un iPhone y las gafas |
+
+La 2 y la 4 necesitan la 1 terminada en el iPhone que uses. La 3 se puede hacer en cualquier momento.
+
 ## Prueba 1: instalar y renovar la app con AltStore
 
-Usa el mismo Apple ID gratis en los dos iPhone. AltStore envía la contraseña solo a Apple; si prefieres, crea un Apple ID aparte para esto.
+### Antes de empezar
 
-### A. En la PC con Windows (una sola vez)
+**Qué es cada cosa**
 
-1. Abre **Microsoft Store**, busca **iTunes** e instálalo.
-2. En el navegador, descarga AltServer: `https://cdn.altstore.io/file/altstore/altinstaller.zip`
-3. Extrae el archivo `altinstaller.zip` y ejecuta **Setup.exe**.
-4. En la búsqueda de Windows escribe **AltServer**, haz clic derecho y elige **Ejecutar como administrador**.
-5. Si Windows pregunta por el firewall, marca **Redes privadas** y acepta.
+| Nombre | Dónde va | Para qué sirve |
+|---|---|---|
+| iTunes | PC con Windows | Hace que la PC reconozca el iPhone. No se usa para música. |
+| AltServer | PC con Windows | Pasa AltStore de la PC al iPhone y renueva las apps |
+| AltStore | iPhone | La tienda desde la que se instala y actualiza IRLSuit Pruebas |
+| IRLSuit Pruebas | iPhone | La app que vamos a probar |
 
-AltServer no abre ninguna ventana: queda como un ícono de rombo junto al reloj, a veces dentro de la flecha **^**.
+**Qué se hace una vez y qué se repite**
 
-### B. En la PC, con el iPhone conectado por cable
+| Parte | iPhone 1 | iPhone 2 |
+|---|---|---|
+| A. Preparar la PC | Una sola vez | No se repite |
+| B. Conectar el iPhone a la PC | Sí | Sí |
+| C. Instalar AltStore | Sí | Sí |
+| D. Permitir AltStore en el iPhone | Sí | Sí |
+| E. Instalar IRLSuit Pruebas | Sí | Sí |
+| F. Comprobar | Sí | Sí |
 
-Haz esta parte y la C con el iPhone 1, y luego repítelas con el iPhone 2.
+**Qué cuenta usar**
 
-1. Desbloquea el iPhone y toca **Confiar** cuando lo pregunte.
-2. En **iTunes**, inicia sesión con tu Apple ID.
-3. En iTunes, haz clic en el ícono pequeño del iPhone, baja a **Opciones**, marca **Sincronizar con este iPhone mediante Wi-Fi** y pulsa **Aplicar**.
-4. Junto al reloj, haz clic en el ícono de AltServer → **Install AltStore** → el nombre de tu iPhone.
-5. Escribe el correo y la contraseña de tu Apple ID.
-6. Espera el aviso de que AltStore quedó instalado.
+- Usa **el mismo Apple ID en los dos iPhone** y en todos los pasos de esta guía: iTunes, AltServer y AltStore.
+- No hace falta que sea el que ya tiene puesto cada iPhone en sus Ajustes, y **no cierres la sesión de iCloud** de ninguno.
+- Puedes usar tu cuenta normal o crear una gratis solo para esto. AltStore dice que la contraseña se envía solo a Apple.
+- Haz los dos iPhone **desde la misma PC**. Con otra PC, la misma cuenta puede dar problemas.
 
-### C. En el iPhone
+**Qué necesitas:** la PC con Windows, un cable USB-C que pase datos (algunos solo cargan) y que la PC y los iPhone estén en el mismo Wi-Fi.
 
-1. **Ajustes → General → VPN y gestión de dispositivos** → toca tu correo → **Confiar**.
-2. **Ajustes → Privacidad y seguridad → Modo de desarrollador** → actívalo. El iPhone se reinicia y vuelve a preguntar: acepta.
-3. Abre **AltStore** → pestaña **Settings** → inicia sesión con el mismo Apple ID y deja activado **Background Refresh**.
-4. En AltStore, abre la pestaña **Sources**, toca **+** y pega esta dirección:
+### A. Preparar la PC (una sola vez, sin conectar ningún iPhone)
+
+1. Abre **Microsoft Store**, escribe `iTunes` en el buscador y pulsa **Obtener** o **Instalar**.
+2. Abre **iTunes** y acepta las condiciones.
+3. En iTunes, menú **Cuenta → Iniciar sesión**: escribe tu Apple ID.
+4. En el navegador, descarga AltServer: `https://cdn.altstore.io/file/altstore/altinstaller.zip`
+5. En la carpeta **Descargas**, haz clic derecho en `altinstaller` → **Extraer todo** → **Extraer**.
+6. En la carpeta que se abre, haz doble clic en **Setup.exe** y sigue los pasos.
+7. En la búsqueda de Windows, abajo, escribe `AltServer`, haz clic derecho en el resultado y elige **Ejecutar como administrador**.
+8. Si Windows pregunta por la red, marca **Redes privadas** y pulsa **Permitir acceso**.
+
+**Es normal que no se abra ninguna ventana.** AltServer queda como un ícono con forma de rombo junto al reloj. Si no lo ves, pulsa la flecha **^**.
+
+### B. Conectar el iPhone a la PC
+
+Conecta **un solo iPhone a la vez**. Empieza por el iPhone 1.
+
+1. Conecta el iPhone a la PC con el cable y desbloquéalo.
+2. Si aparece **¿Confiar en esta computadora?**, toca **Confiar** y escribe el código del iPhone.
+3. En la PC, abre iTunes y haz clic en el **dibujo pequeño de un teléfono**, arriba a la izquierda.
+4. En la columna izquierda, haz clic en **Resumen**.
+5. Baja con la rueda del ratón hasta **Opciones**. No se ve hasta que bajas.
+6. Marca **Sincronizar con este iPhone mediante Wi-Fi** y pulsa **Aplicar**, abajo a la derecha.
+
+Así se ve, en inglés y en una versión antigua de iTunes. El dibujo del teléfono está arriba a la izquierda, al lado de las flechas:
+
+![iTunes: Resumen y Opciones](https://raw.githubusercontent.com/altstoreio/FAQ/main/.gitbook/assets/002_sync-iphone-over-wifi-1999751-0242f5c1b2814ecaac3b49815c365c59.webp)
+
+**Si no aparece el dibujo del teléfono:** cambia de cable o de puerto USB, desbloquea el iPhone y vuelve a tocar **Confiar**. Si tienes instalada la app **Dispositivos Apple**, iTunes puede no mostrar el iPhone: ábrela, elige tu iPhone y busca la opción de Wi-Fi en **General**.
+
+**Si no encuentras la opción de Wi-Fi,** sigue con la parte C. Para instalar basta el cable; el Wi-Fi solo hace falta para que la app se renueve sola.
+
+### C. Instalar AltStore en el iPhone (desde la PC)
+
+1. Deja el iPhone conectado por cable y desbloqueado.
+2. Junto al reloj de Windows, haz clic en el rombo de **AltServer**.
+3. Elige **Install AltStore** y luego el nombre de tu iPhone.
+4. Escribe el correo y la contraseña del Apple ID. Si llega un código de verificación a tu iPhone, escríbelo en la PC.
+5. Espera el aviso de Windows de que AltStore se instaló. En el iPhone aparece el ícono de **AltStore**; si no, reinícialo.
+
+### D. Permitir AltStore (en el iPhone)
+
+1. Abre **Ajustes → General → VPN y gestión de dispositivos**.
+2. Toca tu correo y luego **Confiar**, dos veces.
+
+![Confiar en el desarrollador](https://raw.githubusercontent.com/altstoreio/FAQ/main/.gitbook/assets/Trusting%20Developer%20%283%29.png)
+
+3. Abre **Ajustes → Privacidad y seguridad** y baja hasta el final.
+4. Toca **Modo de desarrollador** y actívalo. El iPhone se reinicia; al encender, acepta y escribe tu código.
+
+![Modo de desarrollador](https://raw.githubusercontent.com/altstoreio/FAQ/main/.gitbook/assets/FcejvMRXgAE8k3R.jpg)
+
+**El Modo de desarrollador solo aparece después de instalar AltStore.** Si no lo ves, termina antes la parte C.
+
+### E. Instalar IRLSuit Pruebas (en el iPhone)
+
+La PC debe estar encendida, con AltServer abierto y en el mismo Wi-Fi que el iPhone. Si falla, deja el cable conectado.
+
+1. Abre **AltStore**, toca **Settings** e inicia sesión con **el mismo Apple ID**.
+2. Ahí mismo, comprueba que **Background Refresh** esté activado. Es lo que renueva la app sola.
+3. Toca la pestaña **Sources**, luego **+**, y pega esta dirección:
 
    ```
    https://github.com/Oscardw29/IRLSuit/releases/latest/download/apps.json
    ```
 
-5. Abre la fuente **IRLSuit** e instala **IRLSuit Pruebas**. El iPhone y la PC deben estar en el mismo Wi-Fi, con AltServer abierto.
+4. Abre la fuente **IRLSuit** e instala **IRLSuit Pruebas**.
 
-### D. Comprobar
+### F. Comprobar (en el iPhone)
 
 1. Abre **IRLSuit Pruebas → 1. Instalación**. Anota el día y la hora de **Caduca**.
 2. Toca **Sumar 1** hasta que el contador marque **5**.
-3. En AltStore, pestaña **My Apps**, toca **Refresh All**.
-4. Vuelve a abrir IRLSuit Pruebas.
+3. Abre AltStore, pestaña **My Apps**, y toca **Refresh All**.
+4. Vuelve a abrir IRLSuit Pruebas y mira **Caduca** y el contador.
 
-**Pasa si** la caducidad avanzó (si renuevas el mismo día, solo cambia la hora) y el contador sigue en 5, en los dos iPhone.
+**Pasa si** la caducidad avanzó y el contador sigue en 5. Si renuevas el mismo día, solo cambia la hora.
 
-En los días siguientes, sin tocar nada, abre la app de vez en cuando con la PC encendida y en el mismo Wi-Fi: la fecha de **Caduca** debería avanzar sola.
+### Ahora, el iPhone 2
+
+Desconecta el iPhone 1, conecta el iPhone 2 y repite **desde la parte B hasta la F**, con la misma PC y el mismo Apple ID. La parte A no se repite. El iPhone 1 conserva su app.
+
+En los días siguientes, abre la app de vez en cuando con la PC encendida y en el mismo Wi-Fi: la fecha de **Caduca** debería avanzar sola en los dos.
 
 ## Prueba 2: video del iPhone a OBS
 
