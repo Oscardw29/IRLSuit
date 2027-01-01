@@ -134,6 +134,32 @@ Desconecta el iPhone 1, conecta el iPhone 2 y repite **desde la parte B hasta la
 
 En los días siguientes, abre la app de vez en cuando con la PC encendida y en el mismo Wi-Fi: en AltStore, los días deberían volver a **7** solos en los dos.
 
+### Problemas comunes
+
+Los marcados con ✔ nos pasaron y se resolvieron así.
+
+| Qué ves | Dónde | Qué hacer |
+|---|---|---|
+| ✔ **AltServer could not be found**, al tocar **Free** | iPhone | Conecta el iPhone a la PC con el cable, desbloquéalo, toca **Confiar** si pregunta y vuelve a tocar **Free**. Suele pasar después de reiniciar el iPhone. Si sigue, mira la lista de abajo. |
+| ✔ **Developer Mode** / pide modo de desarrollador al abrir AltStore | iPhone | Haz la parte D completa. Después de reiniciar hay que aceptar un aviso más, **Activar**. |
+| ✔ No aparece el dibujo del teléfono en iTunes | PC | Conecta el iPhone por cable, desbloquéalo y toca **Confiar**. Prueba otro cable u otro puerto USB. |
+| ✔ iTunes pregunta si quieres cifrar las copias (**Encrypt Backups**) | PC | Pulsa **Don't Encrypt**. |
+| **An unknown error occurred (301)** al iniciar sesión en iTunes | PC | Es un fallo conocido de la tienda de iTunes. Pulsa **OK** y sigue sin iniciar sesión ahí. |
+| iTunes no abre o se traba | PC | Para instalar no hace falta que abra: si el iPhone sale en **AltServer → Install AltStore**, sigue adelante. Para arreglarlo: **Ctrl + Shift + Esc**, busca iTunes, **Finalizar tarea** y ábrelo otra vez. Si no, reinicia la PC. |
+| No se abre ninguna ventana al iniciar AltServer | PC | Es normal. Busca el rombo junto al reloj o dentro de la flecha **^**. |
+| No aparece **Modo de desarrollador** en Ajustes | iPhone | Instala AltStore primero (parte C). |
+| La fecha de **Caduca** no cambia tras **Refresh All** | iPhone | Es normal. Mira los días que marca AltStore en **My Apps**. |
+| Te pasaste al tocar **Sumar 1** | iPhone | Da igual. Solo importa que el número no cambie solo. |
+| Pregunta si quieres **revocar un certificado** (revoke) | PC o iPhone | No aceptes todavía: puede afectar la app del otro iPhone. Toma una captura y consulta. |
+
+**Si "AltServer could not be found" sigue con el cable puesto,** prueba en este orden y toca **Free** después de cada paso:
+
+1. *PC:* cierra AltServer y ábrelo con **Ejecutar como administrador**.
+2. *iPhone:* comprueba que esté en el mismo Wi-Fi que la PC, sin VPN.
+3. *iPhone:* **Ajustes → Privacidad y seguridad → Red local** → activa **AltStore**. Cierra AltStore y ábrela otra vez.
+4. *PC:* busca `Permitir una aplicación a través de Firewall` en Windows y marca **Privada** en **AltServer**.
+5. *PC:* reinicia, abre AltServer como administrador y conecta el iPhone desbloqueado.
+
 ## Prueba 2: video del iPhone a OBS
 
 **Antes de empezar**
