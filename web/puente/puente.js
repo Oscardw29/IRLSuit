@@ -13,18 +13,26 @@ const status = document.querySelector('#status');
 const form = document.querySelector('form');
 const password = document.querySelector('#password');
 const scenes = document.querySelector('#scenes');
+const hint = document.querySelector('#hint');
+const change = document.querySelector('#change');
 const params = new URLSearchParams(location.hash.slice(1));
 const autoScene = params.get('auto'); // solo para la prueba automática de tests/obs
 
 let client = null;
+
+function showForm(visible) {
+  form.hidden = !visible;
+  change.hidden = visible;
+}
 
 function connect(secret) {
   client?.close();
   client = new ObsClient({ url: URL_OBS, password: secret });
   client.onstate = (state) => {
     status.textContent = MESSAGES[state];
-    form.hidden = state !== 'wrong-password';
+    showForm(state === 'wrong-password');
     scenes.hidden = state !== 'ready';
+    if (state !== 'connecting') hint.hidden = state !== 'unreachable'; // sin parpadeo entre reintentos
     if (state === 'ready') ready().catch((error) => { status.textContent = `Error: ${error.message}`; });
   };
   client.connect().catch(() => localStorage.removeItem(STORAGE_KEY));
@@ -49,6 +57,17 @@ async function refresh() {
     return button;
   }));
 }
+
+change.onclick = () => {
+  client?.close(); // deja de reintentar mientras se escribe
+  localStorage.removeItem(STORAGE_KEY);
+  scenes.hidden = true;
+  hint.hidden = true;
+  showForm(true);
+  status.textContent = 'Escribe la contraseña de OBS WebSocket';
+  password.value = '';
+  password.focus();
+};
 
 form.onsubmit = (event) => {
   event.preventDefault();

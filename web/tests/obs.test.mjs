@@ -131,6 +131,19 @@ test('una petición rechazada o cortada falla en vez de quedarse esperando', asy
   client.close();
 });
 
+test('tras close() ignora los mensajes que lleguen tarde', async () => {
+  const { sockets, FakeWebSocket } = fakeObs();
+  const states = [];
+  const client = new ObsClient({ url: 'ws://x', password: '', WebSocketImpl: FakeWebSocket });
+  client.onstate = (s) => states.push(s);
+  client.connect();
+  client.close();
+  sockets[0].receive({ op: 2, d: {} });
+  await flush();
+  assert.deepEqual(states, ['connecting']);
+  await assert.rejects(client.request('GetSceneList'), /OBS no está conectado/);
+});
+
 test('close() detiene los reintentos', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const { sockets, FakeWebSocket } = fakeObs();

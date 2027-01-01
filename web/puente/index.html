@@ -14,6 +14,9 @@
   button:hover { background: #404869; }
   button[aria-pressed="true"], form button { background: #0a63d6; }
   :focus-visible { outline: 2px solid #8ab8ff; outline-offset: 2px; }
+  #hint { margin: 0; color: #c3c8da; }
+  #change { margin-top: 16px; background: none; color: #8ab8ff; padding-inline: 0; }
+  #change:hover { background: none; text-decoration: underline; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -24,7 +27,9 @@
   <input id="password" type="password" autocomplete="off">
   <button>Conectar</button>
 </form>
+<p id="hint" hidden>En OBS, abre Herramientas → Ajustes del servidor WebSocket. Debe estar marcado «Habilitar servidor WebSocket» y el puerto debe ser 4455. Pulsa Aplicar.</p>
 <div id="scenes" hidden></div>
+<button id="change" type="button" hidden>Cambiar contraseña</button>
 <script type="module" src="puente.js"></script>
 </body>
 </html>

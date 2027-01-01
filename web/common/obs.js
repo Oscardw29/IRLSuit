@@ -108,6 +108,7 @@ export class ObsClient {
   }
 
   async #receive(socket, { op, d }) {
+    if (socket !== this.#socket) return; // llegó después de close()
     if (op === 0) {
       const identify = { rpcVersion: 1, eventSubscriptions: 0 };
       if (d.authentication) {

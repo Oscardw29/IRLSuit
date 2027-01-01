@@ -1,4 +1,5 @@
 // Prueba 3: ¿puede la página puente, abierta dentro de OBS, controlar ese mismo OBS?
+import { ObsClient } from '../../web/common/obs.js';
 import { addBrowserSource, connectObs, PASSWORD, report, screenshot, sleep } from './lib.mjs';
 
 const hash = `#auto=B&p=${PASSWORD}`;
@@ -9,6 +10,13 @@ const variants = [
 ];
 
 const obs = await connectObs();
+
+const stranger = new ObsClient({ url: 'ws://127.0.0.1:4455', password: 'equivocada' });
+const rejected = await Promise.race([
+  stranger.connect().then(() => false, (error) => error.message === 'Contraseña incorrecta'),
+  sleep(10_000).then(() => false),
+]);
+report(`Contraseña equivocada: ${rejected ? 'avisa' : 'NO avisa'}`);
 await obs.request('CreateScene', { sceneName: 'A' });
 await obs.request('CreateScene', { sceneName: 'B' });
 
@@ -26,4 +34,4 @@ for (const [index, [name, url]] of variants.entries()) {
   await obs.request('RemoveInput', { inputName: `puente-${index}` });
   report(`Puente como ${name}: ${results[name] ? 'controla OBS' : 'NO controla OBS'}`);
 }
-process.exit(results['página publicada'] ? 0 : 1);
+process.exit(rejected && results['página publicada'] ? 0 : 1);
