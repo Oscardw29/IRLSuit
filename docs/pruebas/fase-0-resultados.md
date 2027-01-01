@@ -5,7 +5,7 @@ Actualizado: 2027-01-01. Pasos de cada prueba: [guía](fase-0-guia.md).
 | Prueba | Estado | Decisión |
 |---|---|---|
 | 1. AltStore en los dos iPhone | Se instala en los dos iPhone. En el primero conserva los datos tras Refresh All. Falta la comprobación en el segundo y confirmar la renovación en los dos. | — |
-| 2. Video del iPhone a OBS | Parte automática superada; falta con iPhone y datos móviles | — |
+| 2. Video del iPhone a OBS | El video del iPhone llega a OBS. Falta confirmar sonido, datos móviles y 10 minutos seguidos | — |
 | 3. Controlar OBS desde una página | Superada en OBS 33 de prueba, publicada y como archivo local; falta el panel en la PC del usuario | Página publicada, con el archivo local de reserva. El programa para Windows no hace falta. |
 | 4. Ray-Ban por Bluetooth Classic | Pendiente del usuario | — |
 
@@ -25,9 +25,14 @@ Con OBS 33.1.0 oficial en Windows, OBS WebSocket 5.7.6 y Chromium 150, en `tests
 |---|---|
 | Versión de iOS (iPhone 1 / iPhone 2) | |
 | Prueba 1: caducidad antes → después, contador | iPhone 1: caduca el 2027-01-08 a las 16:47, igual tras Refresh All el mismo día; contador 128 → 128. iPhone 2: caduca el 2027-01-08 a las 17:12; contador sin anotar. La fecha sale del perfil incluido al instalar, que AltStore posiblemente no toca al renovar. |
-| Prueba 2: resolución, fps, códec, ruta, latencia, cortes | |
+| Prueba 2: resolución, fps, códec, ruta, latencia, cortes | 1280×720 a 30 fps, VP8, ruta directa (srflx/srflx), 33 ms, 1 paquete perdido. Al detener e iniciar varias veces, a veces sale 1920×1080 con H.264. |
 | Prueba 2: ida y vuelta del ping y si se oye en OBS | |
 | Prueba 3: ¿cambia de escena desde el panel? | |
 | Prueba 4: software de las gafas | |
 | Prueba 4: promedio, pausa más larga y tamaño, sin micrófono | |
 | Prueba 4: lo mismo con el micrófono del iPhone | |
+
+## Para la fase 1
+
+- **Códec variable:** entre un inicio y otro cambia entre VP8 y H.264. La causa está sin investigar. Hay que fijar H.264, que el iPhone codifica por hardware, y dejar VP8 solo de reserva.
+- **Resolución variable:** WebRTC la ajusta según la red. Hay que dar un bitrate inicial y máximo acordes a la resolución elegida.
