@@ -131,6 +131,14 @@ En los días siguientes, abre la app de vez en cuando con la PC encendida y en e
 
 ## Prueba 2: video del iPhone a OBS
 
+**Antes de empezar**
+
+- Hazla con **un solo iPhone**, el que usarías de cámara. No hace falta repetirla en el otro.
+- Ese iPhone ya debe tener IRLSuit Pruebas instalada (prueba 1). No necesita cable.
+- La PC debe tener OBS abierto e internet. El iPhone usará **datos móviles**: 10 minutos pueden gastar unos 200 a 450 MB.
+- No hace falta iniciar directo en Twitch ni en ninguna plataforma. Basta con ver la imagen en OBS.
+- Mantén la app abierta y la pantalla encendida: si sales de la app, iOS apaga la cámara.
+
 Necesitas la versión de IRLSuit Pruebas que tiene la opción **2. Video a OBS**. Si no la ves, actualiza la app en AltStore, pestaña **My Apps**.
 
 ### A. En el iPhone
@@ -164,6 +172,13 @@ Arriba a la izquierda de la fuente debe decir **Esperando al teléfono**. Si dic
 
 ## Prueba 3: controlar OBS desde una página
 
+**Antes de empezar**
+
+- No usa ningún iPhone ni AltStore.
+- Necesitas al menos dos escenas en OBS. Si solo tienes una, en el cuadro **Escenas** pulsa **+** y crea otra.
+- La contraseña de este panel es la del **servidor WebSocket de OBS**. No es la de tu Apple ID ni la de Twitch.
+- Si te equivocas, pulsa **Cambiar contraseña** en el panel. Si dice **OBS no responde**, el servidor está apagado o no pulsaste **Aplicar**.
+
 Todo en la PC, con OBS 33 o posterior (**Ayuda → Acerca de** muestra la versión).
 
 1. **Herramientas → Ajustes del servidor WebSocket**.
@@ -179,6 +194,13 @@ Todo en la PC, con OBS 33 o posterior (**Ayuda → Acerca de** muestra la versi�
 La contraseña se guarda solo en ese panel, en tu PC.
 
 ## Prueba 4: Ray-Ban Meta
+
+**Antes de empezar**
+
+- Hazla con **el iPhone que ya tiene las gafas enlazadas** en la app Meta AI, y con IRLSuit Pruebas instalada en él (prueba 1).
+- No usa la PC ni OBS: el video se ve en la pantalla del iPhone.
+- Las gafas deben estar puestas, abiertas y con el Bluetooth del iPhone activado.
+- El enlace con Meta AI usa tu cuenta de Meta, no tu Apple ID.
 
 Carga las gafas al menos al 50 %. Si tienes Streamhand registrada con las gafas, puede que haya que quitarla: dicen que solo admiten una app externa a la vez.
 
