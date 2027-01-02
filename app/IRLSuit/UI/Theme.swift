@@ -132,6 +132,9 @@ struct ActionLabel: View {
     let symbol: String
     var kind = Kind.quiet
     @Environment(\.verticalSizeClass) private var height
+    @Environment(\.usesCompactActions) private var isCompact
+
+    private var showsTitle: Bool { height != .compact && !isCompact }
 
     var body: some View {
         VStack(spacing: 7) {
@@ -148,7 +151,7 @@ struct ActionLabel: View {
                     }
                 }
             // En horizontal solo van los íconos, para no tapar la imagen.
-            if height != .compact {
+            if showsTitle {
                 Text(title).font(.caption).lineLimit(1).minimumScaleFactor(0.8)
                     .foregroundStyle(kind == .quiet ? Color.white.opacity(0.66) : .white)
             }
@@ -157,7 +160,7 @@ struct ActionLabel: View {
         .contentShape(.rect)
     }
 
-    private var size: CGFloat { height == .compact ? 46 : 52 }
+    private var size: CGFloat { showsTitle ? 52 : 46 }
 }
 
 struct PressableStyle: ButtonStyle {

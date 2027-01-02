@@ -2,8 +2,10 @@ import AVFoundation
 import IRLSuitCore
 import SwiftUI
 
-/// El visor: la imagen exacta que recibe OBS, con los controles encima.
+/// El visor: la imagen exacta que recibe OBS, con los controles y los paneles encima.
 struct ViewerView: View {
+    enum PanelMode: Equatable { case hidden, bubble, split }
+
     let broadcast: Broadcast
 
     @State private var showsControls = true
@@ -11,23 +13,21 @@ struct ViewerView: View {
     @State private var showsCameras = Demo.showsCameras
     @State private var showsDetails = false
     @State private var confirmsExit = false
+    @State private var mode = Demo.panelMode
+    @State private var tabID: UUID?
+    @State private var dividerRatio: Double?
+    @State private var controlsHeight: CGFloat = 150
+    @State private var keyboard: CGFloat = 0
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-            image
-            if showsControls, !showsCameras { controls.transition(.opacity) }
-            if showsCameras {
-                CameraDial(cameras: CameraCatalog.all, current: broadcast.cameraID) { id in
-                    closeCameras()
-                    Task { await broadcast.select(id) }
-                } close: { closeCameras() }
-                .transition(.opacity)
-            }
+        GeometryReader { outer in
+            GeometryReader { inner in stage(inner.size, outer.safeAreaInsets) }.ignoresSafeArea()
         }
+        .ignoresSafeArea(.keyboard)
+        .background(.black)
         .persistentSystemOverlays(showsControls ? .automatic : .hidden)
         .statusBarHidden(!showsControls)
         .task {
@@ -37,10 +37,172 @@ struct ViewerView: View {
         }
         .onDisappear { Task { await broadcast.close() } }
         .onChange(of: scenePhase) { _, phase in broadcast.sceneChanged(isActive: phase != .background) }
+        .onChange(of: broadcast.session.isChatTransparent) { mode = .hidden }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+            guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+            let screen = (note.object as? UIScreen)?.bounds.height ?? frame.maxY
+            withAnimation(.smooth(duration: 0.25)) { keyboard = max(0, screen - frame.minY) }
+        }
         .sheet(isPresented: $showsSettings) { SettingsView(broadcast: broadcast) }
         .confirmationDialog("Estás transmitiendo", isPresented: $confirmsExit, titleVisibility: .visible) {
             Button("Detener y salir", role: .destructive) { dismiss() }
         }
+    }
+
+    // MARK: - Reparto de la pantalla
+
+    private func stage(_ size: CGSize, _ insets: EdgeInsets) -> some View {
+        let isWide = size.width > size.height
+        let isSplit = mode == .split
+        let isClear = broadcast.session.isChatTransparent
+        let parts = SplitLayout(size: size, ratio: dividerRatio ?? broadcast.session.splitRatio)
+        let viewer = isSplit ? parts.viewer : CGRect(origin: .zero, size: size)
+        let edges = margins(size, insets, isWide: isWide, isSplit: isSplit)
+        let bubble = bubbleFrame(size, insets, isWide: isWide)
+        let hasLeftPiece = isWide && !isSplit && (mode == .bubble || isClear)
+        return ZStack(alignment: .topLeading) {
+            Color.black
+            image.frame(width: viewer.width, height: viewer.height).clipped().offset(x: viewer.minX, y: viewer.minY)
+            if isClear, let chat = broadcast.session.panels.first {
+                clearChat(chat, clearFrame(viewer, edges, isWide: isWide, isSplit: isSplit))
+            }
+            if showsControls, !showsCameras {
+                controls(alignment: hasLeftPiece ? .trailing : .center, width: hasLeftPiece ? size.width - bubble.maxX - edges.trailing - 20 : nil)
+                    .environment(\.usesCompactActions, isSplit)
+                    .padding(edges)
+                    .frame(width: viewer.width, height: viewer.height)
+                    .offset(x: viewer.minX, y: viewer.minY)
+                    .transition(.opacity)
+            }
+            if mode != .hidden {
+                panelView(lifted(isSplit ? parts.panel : bubble, size, insets), insets, isWide: isWide)
+                    .transition(.scale(scale: 0.94, anchor: .bottom).combined(with: .opacity))
+            }
+            if isSplit, keyboard == 0 { divider(parts, size, isWide: isWide) }
+            if !isClear, !isSplit, !showsCameras {
+                FloatingChat(size: size, area: circleArea(size, insets, isWide: isWide), bubble: mode == .bubble ? bubble : nil,
+                             spot: Bindable(broadcast).session.chatSpot, others: Array(broadcast.session.tabs.dropFirst())) {
+                    tabID = broadcast.session.tabs.first?.id
+                    change(to: mode == .bubble ? .hidden : .bubble)
+                } open: { panel in
+                    tabID = panel.id
+                    change(to: .bubble)
+                }
+                .opacity(showsControls ? 1 : 0.55)
+            }
+            if showsCameras {
+                CameraDial(cameras: CameraCatalog.all, current: broadcast.cameraID, insets: insets) { id in
+                    closeCameras()
+                    Task { await broadcast.select(id) }
+                } close: { closeCameras() }
+                .transition(.opacity)
+            }
+        }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .coordinateSpace(.named("visor"))
+    }
+
+    private func panelView(_ frame: CGRect, _ insets: EdgeInsets, isWide: Bool) -> some View {
+        let isSplit = mode == .split
+        let isClear = broadcast.session.isChatTransparent
+        return PanelContainer(broadcast: broadcast, isSplit: isSplit, panel: tab) { tabID = $0.id } expand: {
+            change(to: .split)
+        } close: {
+            change(to: isSplit && !isClear ? .bubble : .hidden)
+        }
+        .padding(.top, isSplit && isWide ? insets.top : 0)
+        .padding(.leading, isSplit && isWide ? insets.leading : 0)
+        .padding(.bottom, isSplit && keyboard == 0 ? insets.bottom : 0)
+        .background(isSplit ? Color(white: 0.05) : .clear)
+        .frame(width: frame.width, height: frame.height)
+        .offset(x: frame.minX, y: frame.minY)
+    }
+
+    private var tab: Panel? {
+        let tabs = broadcast.session.tabs
+        return tabs.first { $0.id == tabID } ?? tabs.first
+    }
+
+    private func change(to new: PanelMode) {
+        if new == .hidden { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+        withAnimation(reduceMotion ? nil : .spring(duration: 0.42, bounce: 0.12)) { mode = new }
+    }
+
+    private func margins(_ size: CGSize, _ insets: EdgeInsets, isWide: Bool, isSplit: Bool) -> EdgeInsets {
+        EdgeInsets(top: max(insets.top, isWide ? 6 : 0) + 8,
+                   leading: isSplit && isWide ? 16 : max(insets.leading, 0) + (isWide ? 0 : 14),
+                   bottom: isSplit && !isWide ? 16 : max(insets.bottom, 8) + (isWide ? 0 : 8),
+                   trailing: isWide ? max(insets.trailing, 16) : 14)
+    }
+
+    private func bubbleFrame(_ size: CGSize, _ insets: EdgeInsets, isWide: Bool) -> CGRect {
+        if isWide {
+            let top = max(insets.top, 6) + 60
+            return CGRect(x: max(insets.leading, 16), y: top, width: 330, height: size.height - top - max(insets.bottom, 12))
+        }
+        let top = size.height * 0.38
+        return CGRect(x: 14, y: top, width: size.width - 28, height: size.height - insets.bottom - 8 - controlsHeight - 14 - top)
+    }
+
+    private func clearFrame(_ viewer: CGRect, _ edges: EdgeInsets, isWide: Bool, isSplit: Bool) -> CGRect {
+        let isBeside = isWide && !isSplit
+        let bottom = viewer.maxY - edges.bottom - (showsControls && !isBeside ? controlsHeight + 12 : 0)
+        let height = min(isSplit ? 150 : 240, viewer.height * (isWide ? 0.62 : 0.4))
+        let width = isBeside ? 330 : viewer.width - edges.leading - (isSplit ? 16 : 70)
+        return CGRect(x: viewer.minX + edges.leading, y: bottom - height, width: max(width, 120), height: height)
+    }
+
+    private func circleArea(_ size: CGSize, _ insets: EdgeInsets, isWide: Bool) -> CGRect {
+        let top = insets.top + 62
+        let bottom = isWide ? max(insets.bottom, 12) : insets.bottom + controlsHeight + 20
+        // En horizontal se aparta de la isla y de las esquinas.
+        let side = isWide ? max(insets.leading, insets.trailing) * 0.6 : 0
+        return CGRect(x: side, y: top, width: size.width - side * 2, height: max(size.height - top - bottom, FloatingSpot.diameter))
+    }
+
+    /// Sube el panel para que el teclado no lo tape. La cámara no cambia.
+    private func lifted(_ frame: CGRect, _ size: CGSize, _ insets: EdgeInsets) -> CGRect {
+        guard keyboard > 0 else { return frame }
+        let bottom = min(frame.maxY, size.height - keyboard - 6)
+        let top = min(frame.minY, max(insets.top + 8, bottom - 300))
+        return CGRect(x: frame.minX, y: top, width: frame.width, height: max(bottom - top, 120))
+    }
+
+    private func divider(_ parts: SplitLayout, _ size: CGSize, isWide: Bool) -> some View {
+        Capsule().fill(.white.opacity(0.55))
+            .frame(width: isWide ? 5 : 44, height: isWide ? 44 : 5)
+            .frame(width: isWide ? 30 : size.width * 0.6, height: isWide ? size.height * 0.6 : 30)
+            .contentShape(.rect)
+            .position(x: isWide ? parts.viewer.minX : size.width / 2, y: isWide ? size.height / 2 : parts.viewer.maxY)
+            .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .named("visor"))
+                .onChanged { dividerRatio = SplitLayout.ratio(at: $0.location, in: size) }
+                .onEnded {
+                    broadcast.session.splitRatio = SplitLayout.ratio(at: $0.location, in: size)
+                    dividerRatio = nil
+                })
+            .accessibilityElement()
+            .accessibilityLabel("Divisor")
+            .accessibilityValue("Panel al \(Int(broadcast.session.splitRatio * 100)) por ciento")
+            .accessibilityAdjustableAction { direction in
+                let ratio = broadcast.session.splitRatio + (direction == .increment ? 0.08 : -0.08)
+                broadcast.session.splitRatio = min(max(ratio, 0.3), 0.68)
+            }
+    }
+
+    /// El chat sobre la cámara. Deja pasar los toques: es para leer.
+    private func clearChat(_ chat: Panel, _ frame: CGRect) -> some View {
+        Group {
+            if chat.url.isEmpty {
+                Text("Pega el enlace de tu chat en Ajustes → Paneles").font(.subheadline.weight(.semibold)).shadow(color: .black, radius: 4)
+                    .foregroundStyle(.white).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            } else {
+                WebContainer(view: broadcast.panels.page(for: chat).view)
+                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.25)], startPoint: .top, endPoint: .bottom))
+            }
+        }
+        .allowsHitTesting(false)
+        .frame(width: frame.width, height: frame.height)
+        .offset(x: frame.minX, y: frame.minY)
     }
 
     private func closeCameras() { withAnimation(.smooth(duration: 0.3)) { showsCameras = false } }
@@ -62,7 +224,6 @@ struct ViewerView: View {
                     CubicKeyframe(0, duration: 0.3)
                 }
             }
-            .ignoresSafeArea()
             .overlay { if !broadcast.isCameraOn { cameraOff } }
             .overlay { if showsControls { shade } }
             .contentShape(.rect)
@@ -84,12 +245,11 @@ struct ViewerView: View {
             .init(color: .black.opacity(0.5), location: 0), .init(color: .clear, location: 0.18),
             .init(color: .clear, location: 0.68), .init(color: .black.opacity(0.55), location: 1),
         ], startPoint: .top, endPoint: .bottom)
-        .ignoresSafeArea()
         .allowsHitTesting(false)
     }
 
-    private var controls: some View {
-        VStack(spacing: 12) {
+    private func controls(alignment: HorizontalAlignment, width: CGFloat?) -> some View {
+        VStack(alignment: alignment, spacing: 12) {
             HStack(alignment: .top) {
                 round("Volver a sesiones", "chevron.left") {
                     if broadcast.engine.isRunning { confirmsExit = true } else { dismiss() }
@@ -104,11 +264,16 @@ struct ViewerView: View {
                     .font(.subheadline.weight(.medium)).padding(.horizontal, 16).padding(.vertical, 11)
                     .darkGlass(.rect(cornerRadius: 22))
             }
-            Spacer()
-            ControlBar(broadcast: broadcast) { withAnimation(.smooth(duration: 0.3)) { showsCameras = true } }
+            Spacer(minLength: 0)
+            ControlBar(broadcast: broadcast) {
+                withAnimation(.smooth(duration: 0.3)) { showsCameras = true }
+            } openTabs: { panel in
+                if let panel { tabID = panel.id }
+                change(to: mode == .split && panel == nil ? .hidden : .split)
+            }
+            .frame(maxWidth: width)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { controlsHeight = $0 }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
     }
 
     private func round(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
@@ -138,7 +303,6 @@ struct ViewerView: View {
             Color.black.opacity(0.85)
             Label("Cámara apagada", systemImage: "video.slash.fill").font(.title3.weight(.semibold)).foregroundStyle(.white)
         }
-        .ignoresSafeArea()
         .allowsHitTesting(false)
     }
 }

@@ -1,5 +1,6 @@
 import AVFoundation
 import IRLSuitCore
+import QuartzCore
 import UIKit
 
 /// Captura de la cámara elegida. Entrega fotogramas ya derechos y con la forma de salida,
@@ -41,6 +42,11 @@ final class CameraCapture: NSObject, @unchecked Sendable {
     private var lockedAspect: Aspect?
     private var coordinator: AVCaptureDevice.RotationCoordinator?
     private var rotationWatch: NSKeyValueObservation?
+    /// Ajustes ya puestos en la cámara, para tocar solo lo que cambia.
+    private var applied: CameraSettings?
+    private var zoomTarget: Double?
+    private var transition: (from: CameraLook, to: CameraLook, tint: Float, start: CFTimeInterval)?
+    private var ticker: DispatchSourceTimer?
     #if targetEnvironment(simulator)
     private var synthetic: SyntheticCamera?
     #endif
@@ -114,6 +120,8 @@ final class CameraCapture: NSObject, @unchecked Sendable {
             if self.device != device { horizon = nil }
             self.device = device
             watchRotation(of: device)
+            applied = nil
+            zoomTarget = nil
             apply(settings, to: device)
             wantsRunning = true
             resume()
@@ -141,6 +149,9 @@ final class CameraCapture: NSObject, @unchecked Sendable {
         queue.async { [self] in
             wantsRunning = false
             if session.isRunning { session.stopRunning() }
+            zoomTarget = nil
+            transition = nil
+            tickIfNeeded()
             #if targetEnvironment(simulator)
             synthetic = nil
             #endif
@@ -199,38 +210,164 @@ final class CameraCapture: NSObject, @unchecked Sendable {
     private func apply(_ settings: CameraSettings, to device: AVCaptureDevice) {
         guard (try? device.lockForConfiguration()) != nil else { return }
         defer { device.unlockForConfiguration() }
-        let format = device.activeFormat
+        let old = applied
+        applied = settings
 
-        let scale = device.displayVideoZoomFactorMultiplier
         // Sin elección: 1× en la cámara combinada y el ángulo completo en cada lente suelto.
-        let natural = device.isVirtualDevice ? 1 / scale : device.minAvailableVideoZoomFactor
-        device.videoZoomFactor = min(max(settings.zoom.map { $0 / scale } ?? natural, device.minAvailableVideoZoomFactor), device.maxAvailableVideoZoomFactor)
+        let scale = device.displayVideoZoomFactorMultiplier
+        let natural = device.isVirtualDevice ? 1 : device.minAvailableVideoZoomFactor * scale
+        if old == nil {
+            device.videoZoomFactor = factor(settings.zoom ?? natural, for: device)
+        } else if old?.zoom != settings.zoom {
+            zoomTarget = settings.zoom ?? natural
+            tickIfNeeded()
+        }
 
+        if old == nil || old?.focus != settings.focus { applyFocus(settings, to: device) }
+        if let look = settings.preset?.look(fps: fps) {
+            if old?.preset != settings.preset { start(look, on: device) }
+        } else if old == nil || old?.preset != settings.preset || old?.iso != settings.iso
+                    || old?.exposure != settings.exposure || old?.whiteBalance != settings.whiteBalance {
+            leaveLook(on: device)
+            applyExposure(settings, to: device)
+            applyWhiteBalance(settings, to: device)
+        }
+    }
+
+    private func applyExposure(_ settings: CameraSettings, to device: AVCaptureDevice) {
+        let format = device.activeFormat
         if (settings.iso != nil || settings.exposure != nil), device.isExposureModeSupported(.custom) {
             let seconds = settings.exposure ?? device.exposureDuration.seconds
-            let duration = CMTime(seconds: min(max(seconds, format.minExposureDuration.seconds), format.maxExposureDuration.seconds), preferredTimescale: 1_000_000)
             let iso = min(max(settings.iso.map(Float.init) ?? device.iso, format.minISO), format.maxISO)
-            device.setExposureModeCustom(duration: duration, iso: iso)
+            device.setExposureModeCustom(duration: duration(seconds, for: device), iso: iso)
         } else if device.isExposureModeSupported(.continuousAutoExposure) {
             device.exposureMode = .continuousAutoExposure
         }
+    }
 
+    private func applyFocus(_ settings: CameraSettings, to device: AVCaptureDevice) {
         if let focus = settings.focus, device.isLockingFocusWithCustomLensPositionSupported {
             device.setFocusModeLocked(lensPosition: Float(min(max(focus, 0), 1)))
         } else if device.isFocusModeSupported(.continuousAutoFocus) {
             device.focusMode = .continuousAutoFocus
         }
+    }
 
+    private func applyWhiteBalance(_ settings: CameraSettings, to device: AVCaptureDevice) {
         if let kelvin = settings.whiteBalance, device.isLockingWhiteBalanceWithCustomDeviceGainsSupported {
-            var gains = device.deviceWhiteBalanceGains(for: .init(temperature: Float(kelvin), tint: 0))
-            let top = device.maxWhiteBalanceGain
-            gains.redGain = min(max(gains.redGain, 1), top)
-            gains.greenGain = min(max(gains.greenGain, 1), top)
-            gains.blueGain = min(max(gains.blueGain, 1), top)
-            device.setWhiteBalanceModeLocked(with: gains)
+            lock(kelvin: kelvin, tint: 0, on: device)
         } else if device.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) {
             device.whiteBalanceMode = .continuousAutoWhiteBalance
         }
+    }
+
+    private func lock(kelvin: Double, tint: Float, on device: AVCaptureDevice) {
+        var gains = device.deviceWhiteBalanceGains(for: .init(temperature: Float(kelvin), tint: tint))
+        let top = device.maxWhiteBalanceGain
+        gains.redGain = min(max(gains.redGain, 1), top)
+        gains.greenGain = min(max(gains.greenGain, 1), top)
+        gains.blueGain = min(max(gains.blueGain, 1), top)
+        device.setWhiteBalanceModeLocked(with: gains)
+    }
+
+    private func duration(_ seconds: Double, for device: AVCaptureDevice) -> CMTime {
+        let format = device.activeFormat
+        let time = CMTime(seconds: seconds, preferredTimescale: 1_000_000_000)
+        return CMTimeMaximum(CMTimeMinimum(time, format.maxExposureDuration), format.minExposureDuration)
+    }
+
+    private func factor(_ zoom: Double, for device: AVCaptureDevice) -> CGFloat {
+        min(max(zoom / device.displayVideoZoomFactorMultiplier, device.minAvailableVideoZoomFactor), device.maxAvailableVideoZoomFactor)
+    }
+
+    // MARK: - Cambios graduales
+
+    /// Zoom mientras se desliza el dedo. No se guarda: eso lo hace quien llama al soltar.
+    func zoom(to zoom: Double) {
+        queue.async { [self] in
+            guard let device else { return }
+            applied?.zoom = zoom
+            zoomTarget = Double(factor(zoom, for: device)) * device.displayVideoZoomFactorMultiplier
+            tickIfNeeded()
+        }
+    }
+
+    /// Lo que la cámara está usando ahora mismo; `nil` si no hay ninguna abierta.
+    func reading() async -> CameraReading? {
+        await withCheckedContinuation { continuation in
+            queue.async { [self] in
+                continuation.resume(returning: device.map {
+                    CameraReading(iso: Double($0.iso), exposure: $0.exposureDuration.seconds, kelvin: Double(temperature(of: $0).temperature))
+                })
+            }
+        }
+    }
+
+    private func temperature(of device: AVCaptureDevice) -> AVCaptureDevice.WhiteBalanceTemperatureAndTintValues {
+        var gains = device.deviceWhiteBalanceGains
+        // Recién abierta puede dar ganancias fuera de rango, y convertirlas cerraría la app.
+        let top = device.maxWhiteBalanceGain
+        gains.redGain = min(max(gains.redGain, 1), top)
+        gains.greenGain = min(max(gains.greenGain, 1), top)
+        gains.blueGain = min(max(gains.blueGain, 1), top)
+        return device.temperatureAndTintValues(for: gains)
+    }
+
+    private func start(_ goal: CameraLook, on device: AVCaptureDevice) {
+        let now = temperature(of: device)
+        // Desde el tiempo que usa ahora: bajar el máximo desde ahí no da un salto de luz.
+        let seconds = min(max(device.exposureDuration.seconds, 1.0 / 8000), 1 / Double(fps))
+        let from = CameraLook(maxSeconds: max(seconds, goal.maxSeconds), bias: Double(device.exposureTargetBias), kelvin: Double(now.temperature))
+        if device.isExposureModeSupported(.continuousAutoExposure) { device.exposureMode = .continuousAutoExposure }
+        transition = (from, goal, now.tint, CACurrentMediaTime())
+        tickIfNeeded()
+    }
+
+    private func put(_ look: CameraLook, tint: Float, on device: AVCaptureDevice) {
+        device.activeMaxExposureDuration = duration(look.maxSeconds, for: device)
+        device.setExposureTargetBias(min(max(Float(look.bias), device.minExposureTargetBias), device.maxExposureTargetBias))
+        if device.isLockingWhiteBalanceWithCustomDeviceGainsSupported { lock(kelvin: look.kelvin, tint: tint, on: device) }
+    }
+
+    /// Devuelve a iOS los límites que puso un preset.
+    private func leaveLook(on device: AVCaptureDevice) {
+        transition = nil
+        tickIfNeeded()
+        device.activeMaxExposureDuration = .invalid
+        device.setExposureTargetBias(0)
+    }
+
+    /// Un reloj que solo corre mientras hay algo cambiando.
+    private func tickIfNeeded() {
+        guard zoomTarget != nil || transition != nil else {
+            ticker?.cancel()
+            ticker = nil
+            return
+        }
+        guard ticker == nil else { return }
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now(), repeating: 1.0 / 60, leeway: .milliseconds(2))
+        timer.setEventHandler { [weak self] in self?.tick() }
+        ticker = timer
+        timer.resume()
+    }
+
+    private func tick() {
+        guard let device, (try? device.lockForConfiguration()) != nil else { return }
+        defer { device.unlockForConfiguration() }
+        if let target = zoomTarget {
+            let scale = device.displayVideoZoomFactorMultiplier
+            let next = ZoomDrag.approach(Double(device.videoZoomFactor) * scale, to: target)
+            device.videoZoomFactor = factor(next, for: device)
+            if next == target { zoomTarget = nil }
+        }
+        if let (from, to, tint, start) = transition {
+            let time = CACurrentMediaTime() - start
+            let left = Float(max(0, 1 - time / CameraLook.transition))
+            put(.blend(from: from, to: to, at: time), tint: tint * left, on: device)
+            if time >= CameraLook.transition { transition = nil }
+        }
+        tickIfNeeded()
     }
 
     private func watchRotation(of device: AVCaptureDevice) {

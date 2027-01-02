@@ -15,12 +15,38 @@ enum Demo {
         case "ajustes-camara": .camera
         case "ajustes-audio": .audio
         case "ajustes-obs": .obs
+        case "ajustes-paneles": .panels
         default: nil
         }
     }
 
+    static var showsFan: Bool { screen == "abanico" }
+    static var panelMode: ViewerView.PanelMode {
+        switch screen {
+        case "chat", "chat-vacio", "sonido": .bubble
+        case "dividida", "dividida-transparente": .split
+        default: .hidden
+        }
+    }
+
+    /// Página de ejemplo, con un intento de reproducir sonido para comprobar que queda muda.
+    static func page(_ address: String) -> String? {
+        guard address.hasPrefix("demo:") else { return nil }
+        let messages = [("#ff8a98", "nico_irl", "uy qué buena vista"), ("#8fd0ff", "Marta", "¿dónde es eso?"), ("#ffcf7a", "elTavo", "se oye perfecto 👌"),
+                        ("#b9f0a0", "sofi.dev", "muestra el mercado!!"), ("#d9b3ff", "Juanpa", "acabo de llegar, qué me perdí"), ("#8fd0ff", "Marta", "gira la cámara porfa")]
+        let rows = messages.map { "<p><b style='color:\($0.0)'>\($0.1)</b> \($0.2)</p>" }.joined()
+        let sound = """
+        <p id=r>…</p><script>
+        const a=new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQQAAACAgICA');document.body.append(a);a.muted=false;a.volume=1;
+        a.play().catch(()=>{}).finally(()=>setTimeout(()=>{const c=new AudioContext();c.resume().then(()=>{r.textContent='audio mudo: '+a.muted+' · web audio: '+c.state+' · micrófono: ';
+        (navigator.mediaDevices?navigator.mediaDevices.getUserMedia({audio:true}):Promise.reject({name:'sin API'})).then(()=>r.textContent+='CONCEDIDO',e=>r.textContent+=e.name)})},600));
+        </script>
+        """
+        return "<meta name=viewport content='width=device-width'><body style='margin:0;padding:6px 16px;min-height:95vh;display:flex;flex-direction:column;justify-content:flex-end;font:600 16px -apple-system;color:#fff;text-shadow:0 1px 3px #000'>\(rows)\(address.hasSuffix("sonido") ? sound : "")"
+    }
+
     static func pretend(_ broadcast: Broadcast) async {
-        if screen == "aire" { broadcast.engine.pretendLive() }
+        if ["aire", "chat", "abanico", "dividida", "transparente", "dividida-transparente", "selector"].contains(screen) { broadcast.engine.pretendLive() }
         // Cambia de cámara sin parar, para fotografiar el desenfoque.
         while screen == "cambio", !Task.isCancelled {
             await broadcast.swapCamera()
@@ -51,12 +77,22 @@ enum Demo {
         case "inicio": break
         case "enlace": home.showLink(first)
         case "todas": home.showAll()
-        default: home.open(first)
+        default:
+            var session = first
+            let isPanel = ["chat", "abanico", "dividida", "transparente", "dividida-transparente", "sonido", "ajustes-paneles"].contains(screen)
+            session.panels = [Panel(name: "Chat", url: isPanel ? "demo:\(screen)" : "")]
+            if isPanel { session.panels += ["Alertas", "Actividad", "Metas"].map { Panel(name: $0, url: "demo:otra") } }
+            session.isChatTransparent = screen.hasSuffix("transparente")
+            if screen == "ajustes-camara" { session.cameraSettings[session.cameras.a ?? ""] = CameraSettings(preset: .night) }
+            home.open(session)
         }
     }
     #else
     static let showsSettings = false
     static let showsCameras = false
+    static let showsFan = false
+    static let panelMode = ViewerView.PanelMode.hidden
+    static func page(_ address: String) -> String? { nil }
     static let settingsPage: SettingsView.Page? = nil
     static func pretend(_ broadcast: Broadcast) async {}
     static func open(_ home: HomeView) async {}

@@ -17,6 +17,11 @@ final class Broadcast {
     let engine: StreamEngine
     let microphone = MicrophoneController()
     let sink = FrameSink()
+    let panels = PanelStore()
+    /// Aumento que se ve mientras el dedo hace zoom.
+    private(set) var liveZoom: Double?
+    /// Valores de la cámara mientras manda un preset.
+    private(set) var reading: CameraReading?
 
     @ObservationIgnored private let capture = CameraCapture()
     @ObservationIgnored private let missingNotice: String?
@@ -60,6 +65,7 @@ final class Broadcast {
     func close() async {
         await stop()
         capture.stop()
+        panels.closeAll()
     }
 
     // MARK: - Controles
@@ -99,6 +105,47 @@ final class Broadcast {
         if let next { await select(next) }
     }
 
+    /// Aumento actual de la cámara en uso.
+    var zoom: Double { min(max(liveZoom ?? cameraSettings.zoom ?? limits.naturalZoom, limits.zoom.lowerBound), limits.zoom.upperBound) }
+
+    func dragZoom(to zoom: Double) {
+        liveZoom = zoom
+        capture.zoom(to: zoom)
+    }
+
+    func endZoom() {
+        if let liveZoom { cameraSettings.zoom = liveZoom }
+        liveZoom = nil
+    }
+
+    func use(_ preset: CameraPreset) {
+        var settings = cameraSettings
+        (settings.iso, settings.exposure, settings.whiteBalance) = (nil, nil, nil)
+        settings.preset = preset == .auto ? nil : preset
+        cameraSettings = settings
+    }
+
+    /// Al mover un control a mano, el preset deja sus valores del momento y se retira.
+    func leavePreset(_ change: (inout CameraSettings) -> Void) {
+        var settings = cameraSettings
+        if settings.preset != nil {
+            settings.preset = nil
+            (settings.iso, settings.exposure, settings.whiteBalance) = (reading?.iso, reading?.exposure, reading?.kelvin)
+        }
+        change(&settings)
+        cameraSettings = settings
+    }
+
+    /// Mantiene al día los valores mientras los ajustes de cámara están a la vista.
+    func watchCamera() async {
+        while !Task.isCancelled {
+            let now = cameraSettings.preset == nil ? nil : await capture.reading() ?? CameraReading.example(cameraSettings.preset, fps: session.video.fps)
+            if now != reading { reading = now }
+            try? await Task.sleep(for: .milliseconds(120))
+        }
+        reading = nil
+    }
+
     func select(_ id: String) async {
         cameraID = id
         do {
@@ -127,6 +174,7 @@ final class Broadcast {
 
     private func changed(from old: Session) {
         save(session)
+        if session.panels != old.panels { panels.keep(only: session.panels) }
         if session.cameraSettings[cameraID] != old.cameraSettings[cameraID] { capture.apply(cameraSettings) }
         if session.video != old.video { engine.update(session.video) }
         if session.audio != old.audio {

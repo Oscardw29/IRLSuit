@@ -18,6 +18,13 @@ struct CameraLimits: Equatable, Sendable {
     var hasWhiteBalance = false
 }
 
+/// Valores que la cámara usa ahora, para mostrarlos mientras manda un preset.
+struct CameraReading: Equatable, Sendable {
+    var iso: Double
+    var exposure: Double
+    var kelvin: Double
+}
+
 enum CameraCatalog {
     static let syntheticID = "sintetica"
 
@@ -57,5 +64,12 @@ enum CameraCatalog {
         case .builtInTelephotoCamera: ("Trasera teleobjetivo", "Para lo lejano", "plus.magnifyingglass")
         default: (device.localizedName, "", "camera.fill")
         }
+    }
+}
+
+extension CameraReading {
+    /// Valores de muestra donde no hay cámara real, como el simulador.
+    static func example(_ preset: CameraPreset?, fps: Int) -> CameraReading? {
+        preset?.look(fps: fps).map { CameraReading(iso: 200, exposure: $0.maxSeconds, kelvin: $0.kelvin) }
     }
 }

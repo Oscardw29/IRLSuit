@@ -42,12 +42,14 @@ struct LinkSection: View {
 
     var body: some View {
         Section {
-            ShareLink(item: url) { Label("Enviar a mi PC", systemImage: "square.and.arrow.up") }.tint(.accentPink)
-            Button(copied ? "Copiado" : "Copiar enlace", systemImage: copied ? "checkmark" : "doc.on.doc") {
+            ShareLink(item: url) { Label { Text("Enviar a mi PC") } icon: { Image(systemName: "square.and.arrow.up").foregroundStyle(Color.accentPink) } }.tint(.accentPink)
+            Button {
                 // Caduca a los 10 minutos y no pasa a otros dispositivos.
                 UIPasteboard.general.setItems([[UIPasteboard.typeAutomatic: url.absoluteString]],
                                               options: [.localOnly: true, .expirationDate: Date.now.addingTimeInterval(600)])
                 copied = true
+            } label: {
+                Label { Text(copied ? "Copiado" : "Copiar enlace") } icon: { Image(systemName: copied ? "checkmark" : "doc.on.doc").foregroundStyle(Color.accentPink) }
             }
             .tint(.accentPink)
         } header: {

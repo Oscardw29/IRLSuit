@@ -4,6 +4,7 @@ import SwiftUI
 /// Selector circular de cámaras: se gira con el dedo y la elegida queda junto a la marca.
 struct CameraDial: View {
     let cameras: [CameraDescriptor]
+    let insets: EdgeInsets
     let use: (String) -> Void
     let close: () -> Void
 
@@ -11,8 +12,9 @@ struct CameraDial: View {
     @State private var dragStart: Double?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(cameras: [CameraDescriptor], current: String, use: @escaping (String) -> Void, close: @escaping () -> Void) {
+    init(cameras: [CameraDescriptor], current: String, insets: EdgeInsets, use: @escaping (String) -> Void, close: @escaping () -> Void) {
         self.cameras = cameras
+        self.insets = insets
         self.use = use
         self.close = close
         _position = State(initialValue: Double(cameras.firstIndex { $0.id == current } ?? 0))
@@ -27,10 +29,10 @@ struct CameraDial: View {
             header
         }
         .background {
-            ZStack {
-                Rectangle().fill(.ultraThinMaterial)
-                Color.black.opacity(0.72)
-            }
+            // Como al abrir ajustes: la transmisión se sigue viendo detrás.
+            LinearGradient(stops: [
+                .init(color: .black.opacity(0.22), location: 0), .init(color: .black.opacity(0.42), location: 0.5), .init(color: .black.opacity(0.62), location: 1),
+            ], startPoint: .leading, endPoint: .trailing)
             .ignoresSafeArea()
         }
         .sensoryFeedback(.selection, trigger: chosen)
@@ -41,13 +43,13 @@ struct CameraDial: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top) {
-                Text("Elige tu\ncámara").font(.largeTitle.bold()).tracking(-0.6)
+                Text("Elige tu\ncámara").font(.largeTitle.bold()).tracking(-0.6).shadow(color: .black.opacity(0.6), radius: 6)
                 Spacer()
                 Button("Cerrar", systemImage: "xmark", action: close)
                     .buttonStyle(PressableStyle()).labelStyle(.iconOnly).font(.headline).foregroundStyle(.white)
                     .frame(width: 44, height: 44).darkGlass(.circle).contentShape(.circle)
             }
-            Text("Desliza para girar").font(.subheadline).foregroundStyle(.secondary)
+            Text("Desliza para girar").font(.subheadline).foregroundStyle(.white.opacity(0.85)).shadow(color: .black.opacity(0.6), radius: 5)
             Spacer()
             Button { if cameras.indices.contains(chosen) { use(cameras[chosen].id) } } label: {
                 Text("Usar esta cámara").frame(maxWidth: 400)
@@ -56,6 +58,7 @@ struct CameraDial: View {
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .padding(.horizontal, 22).padding(.vertical, 10)
+        .padding(insets)
     }
 
     private func wheel(_ dial: DialLayout, width: CGFloat) -> some View {
@@ -100,12 +103,13 @@ struct CameraDial: View {
     private func item(_ camera: CameraDescriptor, isChosen: Bool) -> some View {
         HStack(spacing: 15) {
             VStack(alignment: .trailing, spacing: 1) {
-                Text(camera.name).font(isChosen ? .title3.bold() : .body).foregroundStyle(isChosen ? .white : .white.opacity(0.7))
-                Text(camera.detail).font(.footnote).foregroundStyle(.secondary)
+                Text(camera.name).font(isChosen ? .title3.bold() : .body).foregroundStyle(isChosen ? .white : .white.opacity(0.9))
+                Text(camera.detail).font(.footnote).foregroundStyle(.white.opacity(0.78))
             }
+            .shadow(color: .black.opacity(0.7), radius: 4)
             Image(systemName: camera.symbol).font(.system(size: 19, weight: .medium)).foregroundStyle(.white)
                 .frame(width: isChosen ? 74 : 58, height: isChosen ? 54 : 46)
-                .background { if isChosen { Capsule().fill(.accentFill) } else { Capsule().fill(.white.opacity(0.08)) } }
+                .background { if isChosen { Capsule().fill(.accentFill) } else { Capsule().fill(Color(white: 0.1).opacity(0.78)).strokeBorder(.white.opacity(0.12)) } }
         }
         .lineLimit(1)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)

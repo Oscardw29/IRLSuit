@@ -15,6 +15,7 @@ struct SettingsView: View {
                 case .video: video; orientation
                 case .camera: camera
                 case .audio: audio
+                case .panels: PanelsSection(broadcast: broadcast)
                 case .obs: obs
                 }
             }
@@ -38,7 +39,7 @@ struct SettingsView: View {
         }
     }
 
-    enum Page: String, CaseIterable { case video = "Video", camera = "Cámara", audio = "Audio", obs = "OBS" }
+    enum Page: String, CaseIterable { case video = "Video", camera = "Cámara", audio = "Audio", panels = "Paneles", obs = "OBS" }
 
     /// Pocas opciones a la vista, sin abrir un menú.
     private func segments<T: Hashable>(_ title: String, _ selection: Binding<T>, _ options: [(value: T, name: String)]) -> some View {
@@ -72,24 +73,40 @@ struct SettingsView: View {
 
     // MARK: - Cámara
 
-    private var camera: some View {
+    @ViewBuilder private var camera: some View {
         Section {
-            picker("Cámara A", $broadcast.session.cameras.a)
-            picker("Cámara B", $broadcast.session.cameras.b)
+            PresetPicker(chosen: broadcast.cameraSettings.preset ?? .auto) { broadcast.use($0) }
+                .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                .task { await broadcast.watchCamera() }
+        } footer: {
+            Text("El cambio es gradual. Después, la cámara se sigue ajustando a la luz.")
+        }
+        Section {
             let limits = broadcast.limits
+            let reading = broadcast.reading
             SliderRow(title: "Zoom", value: Binding(
-                get: { min(max(broadcast.cameraSettings.zoom ?? limits.naturalZoom, limits.zoom.lowerBound), limits.zoom.upperBound) },
+                get: { broadcast.zoom },
                 set: { broadcast.cameraSettings.zoom = $0 }
             ), range: limits.zoom) { "\($0.formatted(.number.precision(.fractionLength(1))))×" }
-            AutoRow(title: "ISO", value: $broadcast.cameraSettings.iso, range: limits.iso, initial: 200) { "\(Int($0))" }
-            AutoRow(title: "Exposición", value: $broadcast.cameraSettings.exposure, range: limits.exposure, initial: 1.0 / 60) { "1/\(Int((1 / $0).rounded())) s" }
+            AutoRow(title: "ISO", value: manual(\.iso, reading?.iso), range: limits.iso, initial: 200) { "\(Int($0))" }
+            AutoRow(title: "Exposición", value: manual(\.exposure, reading?.exposure), range: limits.exposure, initial: 1.0 / 60) { "1/\(Int((1 / $0).rounded())) s" }
+            AutoRow(title: "Balance de blancos", value: manual(\.whiteBalance, reading?.kelvin), range: limits.hasWhiteBalance ? 2500...9000 : nil, initial: 5500) { "\(Int($0)) K" }
             AutoRow(title: "Enfoque", value: $broadcast.cameraSettings.focus, range: limits.hasFocus ? 0...1 : nil, initial: 0.8) {
                 $0 < 0.34 ? "Cerca" : $0 < 0.67 ? "Medio" : "Lejos"
             }
-            AutoRow(title: "Balance de blancos", value: $broadcast.cameraSettings.whiteBalance, range: limits.hasWhiteBalance ? 2500...9000 : nil, initial: 5500) { "\(Int($0)) K" }
+        }
+        Section {
+            picker("Cámara A", $broadcast.session.cameras.a)
+            picker("Cámara B", $broadcast.session.cameras.b)
         } footer: {
             Text("El botón Cambiar alterna entre la A y la B. El resto se guarda para «\(CameraCatalog.all.first { $0.id == broadcast.cameraID }?.name ?? "esta cámara")». Si fijas la ISO o la exposición, la otra deja de ajustarse sola.")
         }
+    }
+
+    /// Muestra el valor del preset en uso. Al tocarlo, el preset se retira y queda a mano.
+    private func manual(_ key: WritableKeyPath<CameraSettings, Double?>, _ live: Double?) -> Binding<Double?> {
+        Binding(get: { broadcast.cameraSettings.preset == nil ? broadcast.cameraSettings[keyPath: key] : live },
+                set: { value in broadcast.leavePreset { $0[keyPath: key] = value } })
     }
 
     private func picker(_ title: String, _ selection: Binding<String?>) -> some View {
@@ -165,6 +182,102 @@ struct SettingsView: View {
     }
 }
 
+/// Presets de cámara, uno al lado del otro.
+private struct PresetPicker: View {
+    let chosen: CameraPreset
+    let choose: (CameraPreset) -> Void
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(CameraPreset.allCases, id: \.self) { preset in
+                    let isChosen = preset == chosen
+                    Button { choose(preset) } label: {
+                        VStack(spacing: 7) {
+                            Image(systemName: preset.symbol).font(.system(size: 20, weight: .medium)).frame(height: 24)
+                                .foregroundStyle(isChosen ? Color.accentPink : .white.opacity(0.85))
+                            Text(preset.name).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(.white)
+                        }
+                        .frame(width: 78).padding(.vertical, 12)
+                        .background(.white.opacity(isChosen ? 0.18 : 0.07), in: .rect(cornerRadius: 20))
+                        .overlay { if isChosen { RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(.white.opacity(0.2)) } }
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(PressableStyle())
+                    .accessibilityAddTraits(isChosen ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, 2)
+        }
+        .scrollIndicators(.hidden)
+        .scrollClipDisabled()
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .sensoryFeedback(.selection, trigger: chosen)
+    }
+}
+
+extension CameraPreset {
+    var name: String {
+        switch self {
+        case .auto: "Auto"
+        case .beach: "Playa"
+        case .sunset: "Atardecer"
+        case .night: "Noche"
+        case .indoor: "Interior"
+        case .concert: "Concierto"
+        case .sport: "Deporte"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .auto: "a.circle"
+        case .beach: "beach.umbrella"
+        case .sunset: "sunset"
+        case .night: "moon.stars"
+        case .indoor: "house"
+        case .concert: "music.mic"
+        case .sport: "figure.run"
+        }
+    }
+}
+
+/// Chat transparente y lista de paneles.
+private struct PanelsSection: View {
+    @Bindable var broadcast: Broadcast
+    @State private var edited: Panel?
+
+    var body: some View {
+        Section {
+            Toggle("Panel de chat transparente", isOn: $broadcast.session.isChatTransparent)
+        } footer: {
+            Text("Pone el chat sobre la cámara, sin fondo, y cambia el círculo por el botón Pestañas. Usa el enlace de un chat sin fondo, como el que tienes de fuente en OBS.")
+        }
+        Section {
+            ForEach(broadcast.session.panels) { panel in
+                Button { edited = panel } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: panel.symbol).foregroundStyle(.white.opacity(0.8)).frame(width: 26)
+                        Text(panel.name).foregroundStyle(.white)
+                        Spacer()
+                        if panel.url.isEmpty { Text("Sin enlace").foregroundStyle(.secondary) }
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                    }
+                }
+                .swipeActions {
+                    if panel.id != broadcast.session.panels.first?.id {
+                        Button("Quitar", systemImage: "trash") { broadcast.session.panels.removeAll { $0.id == panel.id } }.tint(.red)
+                    }
+                }
+            }
+            Button("Agregar panel", systemImage: "plus") { edited = Panel(name: "") }.foregroundStyle(Color.accentPink)
+        } footer: {
+            Text("El primero es el chat. Los paneles no suenan, para no colarse en tu micrófono.")
+        }
+        .sheet(item: $edited) { PanelEditor(broadcast: broadcast, panel: $0) }
+    }
+}
+
 /// Aparte, para que el medidor no redibuje todo el formulario diez veces por segundo.
 private struct LevelMeter: View {
     let microphone: MicrophoneController
@@ -210,7 +323,7 @@ private struct AutoRow: View {
                     .toggleStyle(.button).buttonBorderShape(.capsule)
                     .accessibilityLabel("\(title) automático")
                 }
-                if let current = value {
+                if let current = value.map({ min(max($0, range.lowerBound), range.upperBound) }) {
                     Slider(value: Binding(get: { current }, set: { value = $0 }), in: range)
                         .tint(.white)
                         .accessibilityLabel(title).accessibilityValue(format(current))
