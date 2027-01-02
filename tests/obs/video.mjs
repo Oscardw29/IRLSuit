@@ -17,9 +17,10 @@ const newPhone = async () => {
   return page;
 };
 let phone = await newPhone();
+const meter = await newPhone(); // mide las imágenes; sigue abierta cuando se corta el teléfono
 
 /** Opacidad media de la fuente, de 0 a 1. */
-const opaque = async (name, file) => phone.evaluate(async (data) => {
+const opaque = async (name, file) => meter.evaluate(async (data) => {
   const image = new Image();
   image.src = data;
   await image.decode();
