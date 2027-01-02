@@ -72,7 +72,7 @@ final class PanelPage: NSObject {
         guard !address.isEmpty else { return change(to: .empty) }
         if let sample = Demo.page(address) {
             change(to: .loading)
-            view.loadHTMLString(sample, baseURL: nil)
+            view.loadHTMLString(sample, baseURL: URL(string: "https://ejemplo.test/"))
             return
         }
         guard let url = PanelLink.normalize(address) else { return change(to: .failed("Este enlace no es una página web.")) }

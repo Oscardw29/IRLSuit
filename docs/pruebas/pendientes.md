@@ -2,7 +2,7 @@
 
 Lo que ya está hecho, pero todavía no se ha comprobado en el iPhone. Se actualiza cada vez que se avanza sin probar algo.
 
-Última actualización: 2 de enero de 2027, con la fase 2 programada.
+Última actualización: 2 de enero de 2027, con IRLSuit 0.1.22 (fase 2).
 
 ## Antes de usar la app en un directo de verdad
 

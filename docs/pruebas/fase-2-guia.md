@@ -1,5 +1,7 @@
 # Guía de la fase 2: chat, pestañas, zoom y presets
 
+Para IRLSuit 0.1.22 o posterior.
+
 Actualiza IRLSuit en **AltStore → My Apps → Update**, con el iPhone conectado por cable a la PC y AltServer abierto. No la borres: perderías tus sesiones y el enlace de OBS.
 
 ## 1. Poner tu chat

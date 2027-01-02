@@ -38,8 +38,9 @@ enum Demo {
         let sound = """
         <p id=r>…</p><script>
         const a=new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQQAAACAgICA');document.body.append(a);a.muted=false;a.volume=1;
-        a.play().catch(()=>{}).finally(()=>setTimeout(()=>{const c=new AudioContext();c.resume().then(()=>{r.textContent='audio mudo: '+a.muted+' · web audio: '+c.state+' · micrófono: ';
-        (navigator.mediaDevices?navigator.mediaDevices.getUserMedia({audio:true}):Promise.reject({name:'sin API'})).then(()=>r.textContent+='CONCEDIDO',e=>r.textContent+=e.name)})},600));
+        const say=t=>r.textContent+=' · '+t;r.textContent='prueba';window.onerror=m=>say('error '+m);a.play().catch(()=>{});
+        setTimeout(()=>{a.muted=false;say('audio mudo: '+a.muted);const c=new AudioContext();c.createOscillator().start();c.resume();setTimeout(()=>say('web audio: '+c.state+' '+c.currentTime),500);
+        if(navigator.mediaDevices)navigator.mediaDevices.getUserMedia({audio:true}).then(()=>say('micrófono CONCEDIDO'),e=>say('micrófono '+e.name));else say('sin micrófono')},500);
         </script>
         """
         return "<meta name=viewport content='width=device-width'><body style='margin:0;padding:6px 16px;min-height:95vh;display:flex;flex-direction:column;justify-content:flex-end;font:600 16px -apple-system;color:#fff;text-shadow:0 1px 3px #000'>\(address.hasSuffix("sonido") ? sound : rows)"
