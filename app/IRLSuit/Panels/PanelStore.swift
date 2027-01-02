@@ -24,6 +24,11 @@ final class PanelStore {
     }
 
     func closeAll() { keep(only: []) }
+
+    /// Con poca memoria, iOS cierra la app entera: mejor soltar las páginas que no se ven.
+    func release(except visible: [UUID]) {
+        for id in pages.keys where !visible.contains(id) { pages.removeValue(forKey: id)?.close() }
+    }
 }
 
 /// Una página web sin sonido ni permisos, que se recupera sola si iOS la cierra.
@@ -33,19 +38,30 @@ final class PanelPage: NSObject {
 
     private(set) var state = State.empty
     private(set) var canGoBack = false
+    /// Enlace abierto encima. La página de debajo sigue viva, así el chat no se pierde.
+    private(set) var link: PanelPage?
 
     @ObservationIgnored let view: WKWebView
     @ObservationIgnored private var address = ""
+    @ObservationIgnored private let isLink: Bool
+    @ObservationIgnored private var onClose: (() -> Void)?
+    @ObservationIgnored private var offsetWatch: NSKeyValueObservation?
     @ObservationIgnored private var lastCrash = Date.distantPast
     @ObservationIgnored private var retry: Task<Void, Never>?
     @ObservationIgnored private var backWatch: NSKeyValueObservation?
 
-    override init() {
-        let configuration = WKWebViewConfiguration()
+    /// - Parameter popup: configuración que entrega la propia página al abrir una ventana, como la de iniciar sesión.
+    init(popup: WKWebViewConfiguration? = nil, isLink: Bool = false) {
+        self.isLink = isLink
+        let configuration = popup ?? WKWebViewConfiguration()
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = .all
-        configuration.userContentController.addUserScript(
-            WKUserScript(source: Self.silence, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        if popup == nil {
+            configuration.userContentController.addUserScript(
+                WKUserScript(source: Self.silence, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+            configuration.userContentController.addUserScript(
+                WKUserScript(source: Self.noZoomOnFocus, injectionTime: .atDocumentEnd, forMainFrameOnly: false))
+        }
         view = WKWebView(frame: .zero, configuration: configuration)
         super.init()
         view.navigationDelegate = self
@@ -55,6 +71,19 @@ final class PanelPage: NSObject {
         view.scrollView.backgroundColor = .clear
         view.underPageBackgroundColor = .clear
         view.allowsBackForwardNavigationGestures = true
+        // El panel ya se acomoda sobre el teclado. Si la página además se sube sola, deja un hueco negro.
+        for name in [UIResponder.keyboardWillShowNotification, UIResponder.keyboardDidShowNotification, UIResponder.keyboardWillHideNotification,
+                     UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardDidChangeFrameNotification] {
+            NotificationCenter.default.removeObserver(view, name: name, object: nil)
+        }
+        view.scrollView.contentInsetAdjustmentBehavior = .never
+        offsetWatch = view.scrollView.observe(\.contentOffset, options: .new) { scroll, _ in
+            MainActor.assumeIsolated {
+                let end = max(scroll.contentSize.height - scroll.bounds.height, 0)
+                // Nunca más allá del final de la página, salvo mientras el dedo la estira.
+                if !scroll.isTracking, !scroll.isDecelerating, scroll.contentOffset.y > end + 1 { scroll.contentOffset.y = end }
+            }
+        }
         backWatch = view.observe(\.canGoBack, options: .new) { [weak self] view, _ in
             Task { @MainActor in if self?.canGoBack != view.canGoBack { self?.canGoBack = view.canGoBack } }
         }
@@ -69,6 +98,11 @@ final class PanelPage: NSObject {
 
     func load() {
         retry?.cancel()
+        if isLink {
+            change(to: .loading)
+            view.reload()
+            return
+        }
         guard !address.isEmpty else { return change(to: .empty) }
         if let sample = Demo.page(address) {
             change(to: .loading)
@@ -80,9 +114,36 @@ final class PanelPage: NSObject {
         view.load(URLRequest(url: url))
     }
 
-    func goBack() { view.goBack() }
+    /// Retrocede, o cierra el enlace que se abrió encima.
+    func goBack() {
+        if let link { link.canGoBack ? link.view.goBack() : closeLink() } else { view.goBack() }
+    }
+
+    var showsBack: Bool { link != nil || canGoBack }
+
+    func closeLink() {
+        // Si se inició sesión en el mismo sitio, la página de debajo tiene que enterarse.
+        let isSameSite = link?.view.url?.host() != nil && link?.view.url?.host() == view.url?.host()
+        link?.close()
+        link = nil
+        if isSameSite { view.reload() }
+    }
+
+    private func openLink(_ request: URLRequest) {
+        let page = PanelPage(isLink: true)
+        show(page)
+        page.view.load(request)
+    }
+
+    private func show(_ page: PanelPage) {
+        link?.close()
+        page.state = .loading
+        page.onClose = { [weak self] in self?.closeLink() }
+        link = page
+    }
 
     func close() {
+        link?.close()
         retry?.cancel()
         view.stopLoading()
         view.loadHTMLString("", baseURL: nil)
@@ -93,6 +154,15 @@ final class PanelPage: NSObject {
         // Puede llamarse mientras SwiftUI dibuja; se cambia después.
         Task { @MainActor in if state != new { state = new } }
     }
+
+    /// iOS acerca la página al escribir en campos de letra pequeña, y después no la devuelve.
+    private static let noZoomOnFocus = """
+    (() => {
+      const style = document.createElement('style');
+      style.textContent = 'input,textarea,select{font-size:max(16px,1em)!important}';
+      document.head?.append(style);
+    })();
+    """
 
     /// El altavoz entraría por el micrófono, y abrir audio podría quitárselo a la transmisión.
     private static let silence = """
@@ -120,17 +190,19 @@ extension PanelPage: WKNavigationDelegate, WKUIDelegate {
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         let scheme = action.request.url?.scheme?.lowercased() ?? ""
         guard ["https", "http", "about", "blob", "data"].contains(scheme) else { return .cancel }
-        // Al tocar un enlace, iOS puede abrir la app de Twitch o YouTube y apagar la cámara.
-        // Cargarlo desde aquí lo deja dentro del panel.
-        if action.navigationType == .linkActivated, action.targetFrame?.isMainFrame == true, scheme.hasPrefix("http") {
-            webView.load(action.request)
+        guard scheme.hasPrefix("http"), action.targetFrame?.isMainFrame != false else { return .allow }
+        // Tocar un enlace puede abrir la app de YouTube o Twitch, y iOS apagaría la cámara.
+        // Se cargan desde aquí, encima del chat, también los que piden una pestaña nueva.
+        if action.navigationType == .linkActivated {
+            if isLink { webView.load(action.request) } else { openLink(action.request) }
             return .cancel
         }
-        return .allow
+        // Permitir sin buscar una app para el enlace: es «permitir» más dos, y cubre los que se abren con código.
+        return WKNavigationActionPolicy(rawValue: WKNavigationActionPolicy.allow.rawValue + 2) ?? .allow
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
-        if !address.isEmpty { change(to: .ready) }
+        if !address.isEmpty || isLink { change(to: .ready) }
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation?, withError error: Error) { failed(error) }
@@ -146,7 +218,8 @@ extension PanelPage: WKNavigationDelegate, WKUIDelegate {
         retry?.cancel()
         retry = Task { [weak self] in
             try? await Task.sleep(for: .seconds(10))
-            if !Task.isCancelled { self?.load() }
+            guard !Task.isCancelled, let self else { return }
+            if isLink { view.reload() } else { load() }
         }
     }
 
@@ -157,11 +230,14 @@ extension PanelPage: WKNavigationDelegate, WKUIDelegate {
         if isRepeated { change(to: .failed("iOS cerró esta página por falta de memoria.")) } else { load() }
     }
 
-    /// Las ventanas emergentes, como las de iniciar sesión, se abren en la misma página.
+    /// Las ventanas emergentes, como las de iniciar sesión, se abren encima del panel.
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        webView.load(action.request)
-        return nil
+        let page = PanelPage(popup: configuration, isLink: true)
+        show(page)
+        return page.view
     }
+
+    func webViewDidClose(_ webView: WKWebView) { onClose?() }
 
     func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo,
                  type: WKMediaCaptureType, decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void) {

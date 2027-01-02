@@ -30,6 +30,8 @@ struct PressGesture: ViewModifier {
         content
             .scaleEffect(press.isDown ? 0.92 : 1)
             .animation(.snappy(duration: 0.2), value: press.isDown)
+            // La zona que se toca no se encoge con el dibujo, y sobra un poco alrededor.
+            .padding(6).contentShape(.rect).padding(-6)
             .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .named(space))
                 .updating($isTouching) { _, state, _ in state = true }
                 .onChanged(moved)

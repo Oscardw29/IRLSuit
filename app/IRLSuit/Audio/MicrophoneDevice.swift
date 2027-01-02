@@ -6,6 +6,8 @@ import WebRTC
 /// IRLSuit solo envía: no reproduce nada, así que la parte de salida no hace nada.
 final class MicrophoneDevice: NSObject, RTCAudioDevice, @unchecked Sendable {
     private let lock = NSLock()
+    /// WebRTC cambia su memoria intermedia al cambiar de micrófono. Si en ese instante le llega sonido, la app se cierra.
+    private let delivery = NSLock()
     private var delegate: RTCAudioDeviceDelegate?
     private var engine: AVAudioEngine?
     private var wantsRecording = false
@@ -16,6 +18,7 @@ final class MicrophoneDevice: NSObject, RTCAudioDevice, @unchecked Sendable {
     private var samples: [Float] = []
     private var pcm: [Int16] = []
     private var measured: Float = 0
+    private var inputRate = 0.0
     private var lastSound = CACurrentMediaTime()
     /// Sin la sesión de audio lista no se abre el micrófono, aunque WebRTC lo pida.
     private var isHeld = true
@@ -36,8 +39,8 @@ final class MicrophoneDevice: NSObject, RTCAudioDevice, @unchecked Sendable {
         delegate?.dispatchAsync { [self] in
             guard wantsRecording, !isHeld else { return }
             stopEngine()
-            _ = startEngine()
-            delegate?.notifyAudioInputParametersChange()
+            let isOpen = startEngine()
+            Diary.note("micrófono reabierto: \(isOpen), \(Int(deviceInputSampleRate)) Hz")
         }
     }
 
@@ -65,25 +68,36 @@ final class MicrophoneDevice: NSObject, RTCAudioDevice, @unchecked Sendable {
 
     private func startEngine() -> Bool {
         let engine = AVAudioEngine()
-        let input = engine.inputNode
-        let format = input.outputFormat(forBus: 0)
-        // Un formato vacío significa que iOS no dio el micrófono; conectarlo cerraría la app.
-        guard format.sampleRate > 0, format.channelCount > 0,
-              let mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: format.sampleRate, channels: 1, interleaved: false)
-        else { return false }
-        let rate = format.sampleRate
-        let sink = AVAudioSinkNode { [weak self] time, frames, buffers in
-            self?.process(time: time, frames: Int(frames), buffers: buffers, sampleRate: rate) ?? noErr
+        var isReady = false
+        // Si el micrófono cambia justo ahora, AVAudioEngine lanza una excepción en vez de dar un error.
+        guarded("preparar micrófono") {
+            let input = engine.inputNode
+            let format = input.outputFormat(forBus: 0)
+            // Un formato vacío significa que iOS no dio el micrófono.
+            guard format.sampleRate > 0, format.channelCount > 0,
+                  let mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: format.sampleRate, channels: 1, interleaved: false) else { return }
+            let rate = format.sampleRate
+            let sink = AVAudioSinkNode { [weak self] time, frames, buffers in
+                self?.process(time: time, frames: Int(frames), buffers: buffers, sampleRate: rate) ?? noErr
+            }
+            engine.attach(sink)
+            engine.connect(input, to: sink, format: format.channelCount == 1 ? mono : format)
+            engine.prepare()
+            inputRate = rate
+            isReady = true
         }
-        engine.attach(sink)
-        engine.connect(input, to: sink, format: format.channelCount == 1 ? mono : format)
-        do { try engine.start() } catch { return false }
+        guard isReady else { return false }
+        // WebRTC ajusta su memoria antes de que llegue el primer sonido, nunca mientras llega.
+        delivery.withLock { delegate?.notifyAudioInputParametersChange() }
+        var isRunning = false
+        guarded("abrir micrófono") { isRunning = (try? engine.start()) != nil }
+        guard isRunning else { return false }
         self.engine = engine
         return true
     }
 
     private func stopEngine() {
-        engine?.stop()
+        if let engine { guarded("cerrar micrófono") { engine.stop() } }
         engine = nil
         lock.withLock { measured = 0 }
     }
@@ -121,6 +135,9 @@ final class MicrophoneDevice: NSObject, RTCAudioDevice, @unchecked Sendable {
         // Baja poco a poco para que el medidor no parpadee.
         lock.withLock { measured = max(peak, measured * 0.9) }
 
+        // Perder diez milisegundos mientras cambia el micrófono no se nota.
+        guard delivery.try() else { return noErr }
+        defer { delivery.unlock() }
         var flags = AudioUnitRenderActionFlags()
         return pcm.withUnsafeMutableBytes { bytes in
             var list = AudioBufferList(mNumberBuffers: 1, mBuffers: AudioBuffer(
@@ -132,12 +149,13 @@ final class MicrophoneDevice: NSObject, RTCAudioDevice, @unchecked Sendable {
     // MARK: - RTCAudioDevice
 
     private var session: AVAudioSession { .sharedInstance() }
-    var deviceInputSampleRate: Double { engine?.inputNode.outputFormat(forBus: 0).sampleRate ?? session.sampleRate }
-    var inputIOBufferDuration: TimeInterval { session.ioBufferDuration }
+    /// Nunca cero: con datos incompletos WebRTC no prepara su memoria y el primer sonido cerraría la app.
+    var deviceInputSampleRate: Double { inputRate > 0 ? inputRate : max(session.sampleRate, 0) > 0 ? session.sampleRate : 48000 }
+    var inputIOBufferDuration: TimeInterval { session.ioBufferDuration > 0 ? session.ioBufferDuration : 0.01 }
     var inputNumberOfChannels: Int { 1 }
     var inputLatency: TimeInterval { session.inputLatency }
-    var deviceOutputSampleRate: Double { session.sampleRate }
-    var outputIOBufferDuration: TimeInterval { session.ioBufferDuration }
+    var deviceOutputSampleRate: Double { session.sampleRate > 0 ? session.sampleRate : 48000 }
+    var outputIOBufferDuration: TimeInterval { inputIOBufferDuration }
     var outputNumberOfChannels: Int { 1 }
     var outputLatency: TimeInterval { session.outputLatency }
 

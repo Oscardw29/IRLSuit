@@ -41,11 +41,12 @@ struct ControlBar: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .overlay(alignment: .top) {
             ZStack(alignment: .bottom) {
-                if zoomStart != nil { ZoomScale(zoom: broadcast.zoom).transition(pop) }
+                if let zoom = broadcast.liveZoom { ZoomWheel(zoom: zoom, range: broadcast.limits.zoom).transition(.opacity) }
                 if showsTabs { strip.transition(pop) }
             }
             .alignmentGuide(.top) { $0[.bottom] + 12 }
             .allowsHitTesting(false)
+            .animation(.smooth(duration: 0.35), value: broadcast.liveZoom == nil)
         }
     }
 
@@ -137,28 +138,51 @@ struct ControlBar: View {
     }
 }
 
-/// Aumento y regla que corre bajo el dedo.
-private struct ZoomScale: View {
+/// Rueda de zoom sin fondo, como la de la cámara del iPhone. Muestra el aumento real, no el del dedo.
+private struct ZoomWheel: View {
     let zoom: Double
+    let range: ClosedRange<Double>
+
+    private static let radius: CGFloat = 300
+    /// Ángulo que ocupa duplicar el aumento.
+    private static let turn = 0.36
+    private static let marks: [Double] = [0.5, 1, 2, 4, 8, 15]
 
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 10) {
             Text("\(zoom, format: .number.precision(.fractionLength(1)))×")
-                .font(.title.bold()).monospacedDigit().foregroundStyle(.white)
+                .font(.title2.bold()).monospacedDigit().foregroundStyle(Color.accentPink)
             Canvas { context, size in
-                let shift = CGFloat(log2(zoom)) * 90
-                for index in -60...60 {
-                    let x = size.width / 2 + CGFloat(index) * 10 - shift
-                    guard x > 0, x < size.width else { continue }
-                    let fade = 1 - abs(x - size.width / 2) / (size.width / 2)
-                    context.fill(Path(CGRect(x: x, y: 6, width: 1.5, height: 10)), with: .color(.white.opacity(0.55 * fade)))
+                let center = CGPoint(x: size.width / 2, y: Self.radius + 4)
+                func point(_ angle: Double, _ distance: CGFloat) -> CGPoint {
+                    CGPoint(x: center.x + sin(angle) * distance, y: center.y - cos(angle) * distance)
                 }
-                context.fill(Path(roundedRect: CGRect(x: size.width / 2 - 1.5, y: 0, width: 3, height: 22), cornerRadius: 1.5), with: .color(.accentRed))
+                func fade(_ angle: Double) -> Double { max(0, 1 - abs(angle) / 0.5) }
+                let first = Int((log2(range.lowerBound) * 10).rounded(.up)), last = Int((log2(range.upperBound) * 10).rounded(.down))
+                for step in min(first, last)...max(first, last) {
+                    let angle = (Double(step) / 10 - log2(zoom)) * Self.turn
+                    guard fade(angle) > 0 else { continue }
+                    let isMain = step % 10 == 0
+                    var tick = Path()
+                    tick.move(to: point(angle, Self.radius))
+                    tick.addLine(to: point(angle, Self.radius - (isMain ? 15 : 9)))
+                    context.stroke(tick, with: .color(.white.opacity((isMain ? 1 : 0.6) * fade(angle))), lineWidth: isMain ? 2 : 1.2)
+                }
+                for mark in Self.marks where range.contains(mark) {
+                    let angle = log2(mark / zoom) * Self.turn
+                    guard fade(angle) > 0 else { continue }
+                    let label = Text(mark, format: .number).font(.caption2.weight(.bold)).foregroundStyle(.white.opacity(fade(angle)))
+                    context.draw(label, at: point(angle, Self.radius - 27))
+                }
+                var needle = Path()
+                needle.move(to: CGPoint(x: center.x, y: 0))
+                needle.addLine(to: CGPoint(x: center.x, y: 22))
+                context.stroke(needle, with: .color(.accentPink), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
             }
-            .frame(height: 22)
+            .frame(width: 290, height: 62)
         }
-        .padding(.vertical, 12).frame(width: 250)
-        .darkGlass(.rect(cornerRadius: 26))
+        .shadow(color: .black.opacity(0.75), radius: 3)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 }
 

@@ -16,7 +16,7 @@ final class StreamEngine {
         case reconnecting(since: Date)
     }
 
-    private(set) var state = State.idle
+    private(set) var state = State.idle { didSet { if state != oldValue { Diary.note("transmisión: \(state)") } } }
     private(set) var health: StreamHealth?
     private(set) var isMuted = false
 
@@ -40,6 +40,7 @@ final class StreamEngine {
     /// Cuándo empezó a recibir OBS esta transmisión.
     @ObservationIgnored private(set) var liveSince: Date?
     @ObservationIgnored private var needsRestart = false
+    @ObservationIgnored private var lastBytes: (Int64, Date)?
     /// Última respuesta de cada página de OBS conectada.
     @ObservationIgnored private var peers: [String: Date] = [:]
 
@@ -143,6 +144,7 @@ final class StreamEngine {
         for type in [VDOEventType.reconnectFailed, .alert] {
             vdo.on(type) { [weak self, weak vdo] event in
                 guard event.message != "connection approved" else { return }
+                Diary.note("servidor: \(event.type) \(event.message ?? "")")
                 Task { @MainActor in if let vdo, self?.vdo === vdo { self?.needsRestart = true } }
             }
         }
@@ -177,26 +179,31 @@ final class StreamEngine {
 
     /// Vigila la conexión. Vuelve cuando hay que empezar de nuevo.
     private func watch() async {
-        let startedAt = Date.now
-        var offline = 0
+        var offline = 0.0
+        var last = Date.now
         while !Task.isCancelled {
             send(.ping(t: (Date.now.timeIntervalSince1970 * 1000).rounded()))
-            let newest = peers.values.max()
-            let silence = Date.now.timeIntervalSince(newest ?? startedAt)
-            if newest != nil, silence < 6 {
-                let since = liveSince ?? .now
+            let now = Date.now
+            // Tras un rato en segundo plano el reloj salta: ese tiempo no cuenta como desconexión.
+            let elapsed = min(now.timeIntervalSince(last), 2)
+            last = now
+            offline = vdo?.connected == true ? 0 : offline + elapsed
+            let verdict = LinkWatch.verdict(
+                silence: peers.values.max().map { now.timeIntervalSince($0) },
+                isPeerConnected: peers.keys.contains { vdo?.connection($0)?.pc.connectionState == .connected },
+                needsRestart: needsRestart, offline: offline, wasLive: liveSince != nil)
+            switch verdict {
+            case .live:
+                let since = liveSince ?? now
                 liveSince = since
                 state = .live(since: since)
-            } else if let liveSince {
-                state = .reconnecting(since: liveSince)
-            } else {
-                state = .waitingForOBS
+            case .reconnecting: state = .reconnecting(since: liveSince ?? now)
+            case .waiting: state = .waitingForOBS
+            case .restart:
+                Diary.note("se reconecta desde cero: servidor \(vdo?.connected == true), pedido \(needsRestart)")
+                return
             }
-            // El SDK intenta recuperarse solo; si no lo logra, se empieza de cero.
-            if needsRestart || (newest != nil && silence > 25) { return }
-            offline = vdo?.connected == true ? 0 : offline + 1
-            if offline > 40, silence > 6 { return }
-            try? await Task.sleep(for: .milliseconds(newest == nil ? 500 : 1000))
+            try? await Task.sleep(for: .milliseconds(peers.isEmpty ? 500 : 1000))
         }
     }
 
@@ -213,8 +220,22 @@ final class StreamEngine {
             guard var health = StreamHealth(report: report) else { return }
             health.roundTrip = roundTrip
             health.levelInOBS = level
-            Task { @MainActor in if self?.isRunning == true { self?.health = health } }
+            Task { @MainActor in self?.measured(health) }
         }
+    }
+
+    private func measured(_ new: StreamHealth) {
+        guard isRunning else { return }
+        var new = new
+        let now = Date.now
+        if let (bytes, date) = lastBytes, new.sentBytes >= bytes, now.timeIntervalSince(date) > 0.2 {
+            new.sentKbps = Int(Double(new.sentBytes - bytes) * 8 / 1000 / now.timeIntervalSince(date))
+        }
+        lastBytes = (new.sentBytes, now)
+        if health.map({ $0.width != new.width || $0.height != new.height || $0.codec != new.codec }) ?? true {
+            Diary.note("sale \(new.width)×\(new.height) \(new.codec), freno \(new.limit)")
+        }
+        health = new
     }
 
     private func applyQuality(to peer: String) {
@@ -247,6 +268,7 @@ extension StreamEngine {
     func pretendLive() {
         var sample = StreamHealth()
         (sample.width, sample.height, sample.fps, sample.availableKbps, sample.roundTrip, sample.sentBytes) = (1080, 1920, 30, 7800, 48, 812_000_000)
+        (sample.codec, sample.sentKbps, sample.targetKbps, sample.lossPercent) = ("H264", 7650, 8000, 0.2)
         health = sample
         state = .live(since: .now.addingTimeInterval(-754))
     }

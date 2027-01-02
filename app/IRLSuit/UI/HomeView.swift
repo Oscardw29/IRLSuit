@@ -11,7 +11,7 @@ struct HomeView: View {
     @State private var isCreating = false
     @State private var showsAll = false
     @State private var name = ""
-    @ScaledMetric(relativeTo: .largeTitle) private var figure: CGFloat = 46
+    @State private var report: URL?
 
     var body: some View {
         NavigationStack {
@@ -29,7 +29,11 @@ struct HomeView: View {
             }
             .navigationDestination(isPresented: $showsAll) { all }
         }
-        .task { await library.load(); await Demo.open(self) }
+        .task {
+            report = Diary.shared.report() ?? Demo.report
+            await library.load()
+            await Demo.open(self)
+        }
         .fullScreenCover(item: $broadcast) { ViewerView(broadcast: $0) }
         .sheet(item: $linked) { LinkView(session: $0) }
         .alert("Nueva sesión", isPresented: $isCreating) {
@@ -57,37 +61,35 @@ struct HomeView: View {
     private func content(_ latest: Session) -> some View {
         ScrollView {
             VStack(spacing: 16) {
-                summary(latest).padding(.top, 20).padding(.bottom, 8)
+                if let report { crashNotice(report) }
+                BatteryCard()
                 panel(latest)
                 if latest.lastDuration == nil { connectNotice(latest) }
-                if library.sessions.count > 1 { others }
+                sessions
             }
             .frame(maxWidth: 560)
-            .padding(.horizontal, 18).padding(.bottom, 24)
+            .padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 24)
             .frame(maxWidth: .infinity)
         }
+        .scrollIndicators(.hidden)
     }
 
-    /// Una sola cifra grande: lo que duró la última transmisión.
-    private func summary(_ session: Session) -> some View {
-        VStack(spacing: 2) {
-            if let duration = session.lastDuration {
-                let time = AirTime(duration)
-                Text("Última transmisión").font(.subheadline).foregroundStyle(.secondary)
-                Text("\(Text(time.main))\(Text(time.seconds).foregroundStyle(.white.opacity(0.28)))").modifier(Figure(size: figure))
-            } else {
-                Text("Lista para transmitir").font(.subheadline).foregroundStyle(.secondary)
-                Text("\(Text(session.video.resolution.label)) \(Text("\(session.video.fps) fps").foregroundStyle(.white.opacity(0.28)))").modifier(Figure(size: figure))
+    private func crashNotice(_ report: URL) -> some View {
+        HStack(spacing: 14) {
+            IconTile(symbol: "exclamationmark.triangle.fill", color: .accentPink)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("IRLSuit se cerró sola").font(.headline)
+                Text("El informe dice qué estaba haciendo. No lleva enlaces ni mensajes.").font(.footnote).foregroundStyle(.white.opacity(0.7))
+                HStack(spacing: 18) {
+                    ShareLink("Enviar informe", item: report).labelStyle(.titleOnly)
+                    Button("Ahora no") { Diary.shared.forgetUnexpectedEnd(); self.report = nil }
+                }
+                .font(.subheadline.weight(.semibold)).foregroundStyle(Color.accentPink).frame(minHeight: 40)
             }
+            Spacer(minLength: 0)
         }
-        .accessibilityElement(children: .combine)
-    }
-
-    private struct Figure: ViewModifier {
-        let size: CGFloat
-        func body(content: Content) -> some View {
-            content.font(.system(size: size, weight: .heavy)).monospacedDigit().tracking(-1.6).lineLimit(1).minimumScaleFactor(0.5)
-        }
+        .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 6)
+        .card()
     }
 
     private func panel(_ session: Session) -> some View {
@@ -134,21 +136,24 @@ struct HomeView: View {
         .buttonStyle(PressableStyle())
     }
 
-    private var others: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text("Sesiones").font(.headline)
-                Spacer()
+    @ViewBuilder private var sessions: some View {
+        HStack {
+            Text("Sesiones").font(.title3.bold())
+            Spacer()
+            if library.sessions.count > 1 {
                 Button("Ver todas") { showsAll = true }.font(.subheadline.weight(.medium)).foregroundStyle(Color.accentPink).frame(minHeight: 44)
             }
-            ForEach(library.sessions.dropFirst().prefix(4)) { session in
-                Button { open(session) } label: { SessionRow(session: session) }
-                    .buttonStyle(.plain)
-                    .contextMenu { menu(session) }
-            }
         }
-        .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 10)
-        .card()
+        .padding(.horizontal, 4).padding(.top, 6)
+        ForEach(library.sessions.prefix(5)) { session in
+            SessionCard(session: session) { menu(session) }
+                .onTapGesture { open(session) }
+                .contextMenu { menu(session) }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(session.name)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { open(session) }
+        }
     }
 
     private var empty: some View {
@@ -204,6 +209,69 @@ struct HomeView: View {
 
     private func isPresent<T>(_ item: Binding<T?>) -> Binding<Bool> {
         Binding(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } })
+    }
+}
+
+/// Batería restante en letras de vidrio, y para cuánto directo alcanza.
+private struct BatteryCard: View {
+    private let battery = Battery.shared
+
+    var body: some View {
+        let percent = "\(Int((battery.level * 100).rounded()))%"
+        PictureCard(title: percent, note: note, height: 196) {
+            Image("PaisajeDunas").resizable().scaledToFill()
+                .saturation(battery.level < 0.2 && !battery.isCharging ? 0.25 : 1)
+        } corner: {
+            Image(systemName: symbol).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                .frame(width: 34, height: 34).glassEffect(.clear.tint(.black.opacity(0.18)), in: .circle)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Batería al \(percent). \(note)")
+    }
+
+    private var note: String {
+        if battery.isCharging { return "Cargando" }
+        if let hours = battery.hoursLeft { return "Unas \(BatteryForecast.text(hours: hours)) al aire" }
+        return battery.level < 0.2 ? "Batería baja" : "Batería"
+    }
+
+    private var symbol: String {
+        if battery.isCharging { return "bolt.fill" }
+        return switch battery.level {
+        case ..<0.13: "battery.0percent"
+        case ..<0.38: "battery.25percent"
+        case ..<0.63: "battery.50percent"
+        case ..<0.88: "battery.75percent"
+        default: "battery.100percent"
+        }
+    }
+}
+
+/// Una sesión con su último fotograma de fondo.
+private struct SessionCard<Options: View>: View {
+    let session: Session
+    @ViewBuilder let options: Options
+    @State private var cover: UIImage?
+
+    var body: some View {
+        PictureCard(title: session.name, note: note, height: 176) {
+            Group {
+                if let cover { Image(uiImage: cover).resizable().scaledToFill() } else { Image(Covers.placeholder(session.id)).resizable().scaledToFill() }
+            }
+        } corner: {
+            Menu { options } label: {
+                Image(systemName: "ellipsis").font(.subheadline.weight(.bold)).foregroundStyle(.white)
+                    .frame(width: 34, height: 34).glassEffect(.clear.tint(.black.opacity(0.18)).interactive(), in: .circle)
+                    .padding(5).contentShape(.rect).padding(-5)
+            }
+            .accessibilityLabel("Opciones de \(session.name)")
+        }
+        .task(id: session.lastUsed) { cover = await Covers.load(session.id) }
+    }
+
+    private var note: String {
+        guard let duration = session.lastDuration else { return "Nueva" }
+        return "\(AirTime(duration).text) · \(session.lastUsed.formatted(.relative(presentation: .named)))"
     }
 }
 

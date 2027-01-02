@@ -13,7 +13,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 switch page {
-                case .video: video; orientation
+                case .video: video; orientation; guides
                 case .camera: camera
                 case .audio: audio
                 case .panels: PanelsSection(broadcast: broadcast, edited: $edited)
@@ -70,7 +70,7 @@ struct SettingsView: View {
             Toggle("Estabilización", isOn: $broadcast.session.video.stabilization)
         } footer: {
             let policy = SendingPolicy(broadcast.session.video)
-            Text("Hasta \(Double(policy.maxKbps) * 3600 / 8 / 1_000_000, format: .number.precision(.fractionLength(1))) GB por hora con buena señal.")
+            Text("Hasta \(Double(policy.maxKbps) * 3600 / 8 / 1_000_000, format: .number.precision(.fractionLength(1))) GB por hora con buena señal.\(broadcast.session.video.resolution == .p2160 ? " Para ver el 4K, el lienzo y la fuente de OBS también tienen que ser 3840×2160." : "")")
         }
     }
 
@@ -150,6 +150,16 @@ struct SettingsView: View {
             Toggle("Girar automáticamente", isOn: Binding(get: { !broadcast.session.lockAspect }, set: { broadcast.session.lockAspect = !$0 }))
         } footer: {
             Text("Apagado, la imagen conserva su forma actual aunque gires el iPhone, y sigue derecha.")
+        }
+    }
+
+    private var guides: some View {
+        Section {
+            segments("Cuadrícula", $broadcast.session.guides.grid, [(.none, "No"), (.thirds, "Tercios"), (.golden, "Áurea"), (.center, "Centro")])
+            Toggle("Nivelador", isOn: $broadcast.session.guides.showsLevel)
+            Toggle("Información de la transmisión", isOn: $broadcast.session.guides.showsInfo)
+        } footer: {
+            Text("Solo las ves tú. La información sale arriba a la derecha: tamaño, fps, kb/s, códec, respuesta y batería.")
         }
     }
 

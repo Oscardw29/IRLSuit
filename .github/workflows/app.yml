@@ -26,7 +26,7 @@ jobs:
       - name: Compilar para el simulador
         run: |
           set -o pipefail
-          xcodebuild build -project app/IRLSuit.xcodeproj -scheme IRLSuit \
+          xcodebuild build-for-testing -project app/IRLSuit.xcodeproj -scheme IRLSuit \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd ARCHS=arm64 \
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|\*\* " || { tail -60 build.log; exit 1; }
       - name: Arrancar simulador
@@ -44,6 +44,18 @@ jobs:
         run: |
           scripts/capturas.sh
           xcrun simctl spawn "$SIMULATOR" launchctl list | grep com.irlsuit.app
+      - name: Toques de verdad
+        if: ${{ !cancelled() }}
+        timeout-minutes: 20
+        run: |
+          xcrun simctl ui "$SIMULATOR" content_size large
+          rm -rf /tmp/irlsuit-toques
+          set +e
+          xcodebuild test-without-building -project app/IRLSuit.xcodeproj -scheme IRLSuit -destination "id=$SIMULATOR" \
+            -derivedDataPath build/dd -test-timeouts-enabled YES -maximum-test-execution-time-allowance 180 2>&1 | tee toques.log | grep -E "Test Case|error:|\*\* "
+          result=${PIPESTATUS[0]}
+          mkdir -p capturas; for f in /tmp/irlsuit-toques/*.png; do [ -f "$f" ] && cp "$f" "capturas/90-$(basename "$f")"; done
+          exit $result
       - name: Guardar capturas
         if: ${{ !cancelled() }}
         env:

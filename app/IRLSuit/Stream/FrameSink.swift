@@ -6,6 +6,10 @@ import WebRTC
 final class FrameSink: @unchecked Sendable {
     let preview = AVSampleBufferDisplayLayer()
 
+    /// Avisa cuando cambia la forma de la imagen.
+    var onAspect: (@Sendable (Double) -> Void)?
+    private var aspect = 0.0
+
     private let lock = NSLock()
     private var source: RTCVideoSource?
     private var capturer: RTCVideoCapturer?
@@ -28,6 +32,8 @@ final class FrameSink: @unchecked Sendable {
 
     func push(_ buffer: CVPixelBuffer, time: CMTime) {
         lock.withLock { lastCamera = CACurrentMediaTime() }
+        let new = Double(CVPixelBufferGetWidth(buffer)) / Double(CVPixelBufferGetHeight(buffer))
+        if new != aspect { aspect = new; onAspect?(new) }
         show(buffer, time: time)
         send(buffer)
     }
@@ -39,6 +45,9 @@ final class FrameSink: @unchecked Sendable {
         }
         if let stalled { send(stalled) }
     }
+
+    /// Último fotograma, para la portada de la sesión.
+    func snapshot() -> CVPixelBuffer? { lock.withLock { lastBuffer } }
 
     private func send(_ buffer: CVPixelBuffer) {
         let (source, capturer) = lock.withLock {

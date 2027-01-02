@@ -43,6 +43,10 @@ struct ViewerView: View {
             let screen = (note.object as? UIScreen)?.bounds.height ?? frame.maxY
             withAnimation(.smooth(duration: 0.25)) { keyboard = max(0, screen - frame.minY) }
         }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+            let chat = broadcast.session.isChatTransparent ? broadcast.session.panels.first?.id : nil
+            broadcast.panels.release(except: [mode == .hidden ? nil : tab?.id, chat].compactMap { $0 })
+        }
         .sheet(isPresented: $showsSettings) { SettingsView(broadcast: broadcast) }
         .confirmationDialog("Estás transmitiendo", isPresented: $confirmsExit, titleVisibility: .visible) {
             Button("Detener y salir", role: .destructive) { dismiss() }
@@ -65,6 +69,12 @@ struct ViewerView: View {
             image.frame(width: viewer.width, height: viewer.height).clipped().offset(x: viewer.minX, y: viewer.minY)
             if isClear, let chat = broadcast.session.panels.first {
                 clearChat(chat, clearFrame(viewer, edges, isWide: isWide, isSplit: isSplit))
+            }
+            if broadcast.session.guides.showsInfo, !showsCameras {
+                StreamInfo(broadcast: broadcast)
+                    .padding(.top, edges.top + (showsControls ? 54 : 4)).padding(.trailing, edges.trailing + 2)
+                    .frame(width: viewer.width, height: viewer.height, alignment: .topTrailing)
+                    .offset(x: viewer.minX, y: viewer.minY)
             }
             if showsControls, !showsCameras {
                 controls(alignment: hasLeftPiece ? .trailing : .center, width: hasLeftPiece ? size.width - bubble.maxX - edges.trailing - 20 : nil)
@@ -233,6 +243,7 @@ struct ViewerView: View {
                 }
             }
             .overlay { if !broadcast.isCameraOn { cameraOff } }
+            .overlay { ViewerGuides(guides: broadcast.session.guides, aspect: broadcast.imageAspect) }
             .overlay { if showsControls { shade } }
             .contentShape(.rect)
             .onTapGesture { withAnimation(.smooth(duration: 0.25)) { showsControls.toggle() } }
@@ -309,8 +320,13 @@ struct ViewerView: View {
 
     private var cameraOff: some View {
         ZStack {
-            Color.black.opacity(0.85)
-            Label("Cámara apagada", systemImage: "video.slash.fill").font(.title3.weight(.semibold)).foregroundStyle(.white)
+            // Tú sigues viendo para encuadrar; OBS no recibe nada.
+            Color.black.opacity(0.58)
+            VStack(spacing: 6) {
+                Label("Cámara apagada", systemImage: "video.slash.fill").font(.headline)
+                Text("Solo la ves tú").font(.subheadline).foregroundStyle(.white.opacity(0.75))
+            }
+            .foregroundStyle(.white).shadow(color: .black.opacity(0.7), radius: 5)
         }
         .allowsHitTesting(false)
     }

@@ -20,6 +20,11 @@ final class Broadcast {
     let panels = PanelStore()
     /// Aumento que se ve mientras el dedo hace zoom.
     private(set) var liveZoom: Double?
+    @ObservationIgnored private var zoomGoal: Double?
+    @ObservationIgnored private var zoomArrived = true
+    /// Forma de la imagen que se envía, para dibujar las guías encima.
+    private(set) var imageAspect = 9.0 / 16
+    @ObservationIgnored private var batteryStart: (level: Double, date: Date)?
     /// Valores de la cámara mientras manda un preset.
     private(set) var reading: CameraReading?
 
@@ -49,6 +54,12 @@ final class Broadcast {
         capture.onInterruption = { [weak self] interrupted in
             Task { @MainActor in self?.isCameraInterrupted = interrupted }
         }
+        capture.onZoom = { [weak self] value, arrived in
+            Task { @MainActor in self?.zoomed(to: value, arrived: arrived) }
+        }
+        sink.onAspect = { [weak self] aspect in
+            Task { @MainActor in self?.imageAspect = aspect }
+        }
     }
 
     var link: SessionLink { SessionLink(ids: session.link, key: KeychainStore.key(for: session.id)) }
@@ -64,6 +75,7 @@ final class Broadcast {
 
     func close() async {
         await stop()
+        Covers.save(sink.snapshot(), for: session.id)
         capture.stop()
         panels.closeAll()
     }
@@ -80,6 +92,7 @@ final class Broadcast {
 
     private func start() async {
         UIApplication.shared.isIdleTimerDisabled = true
+        batteryStart = Battery.shared.isCharging ? nil : (Battery.shared.level, .now)
         engine.setVideo(on: isCameraOn)
         engine.start(link: link, video: session.video, audio: session.audio)
         await microphone.start(session.audio)
@@ -87,6 +100,8 @@ final class Broadcast {
 
     private func stop() async {
         if let since = engine.liveSince { session.lastDuration = Date.now.timeIntervalSince(since) }
+        if let start = batteryStart, !Battery.shared.isCharging { Battery.shared.learn(from: start.level, since: start.date) }
+        batteryStart = nil
         await engine.stop()
         microphone.stop()
         UIApplication.shared.isIdleTimerDisabled = false
@@ -108,14 +123,24 @@ final class Broadcast {
     /// Aumento actual de la cámara en uso.
     var zoom: Double { min(max(liveZoom ?? cameraSettings.zoom ?? limits.naturalZoom, limits.zoom.lowerBound), limits.zoom.upperBound) }
 
-    func dragZoom(to zoom: Double) {
-        liveZoom = zoom
-        capture.zoom(to: zoom)
+    /// El dedo marca a dónde ir; la cámara llega con su propia inercia.
+    func dragZoom(to goal: Double) {
+        let current = zoom
+        zoomGoal = goal
+        liveZoom = current
+        capture.zoom(to: goal, from: current)
     }
 
     func endZoom() {
-        if let liveZoom { cameraSettings.zoom = liveZoom }
-        liveZoom = nil
+        if let zoomGoal { cameraSettings.zoom = zoomGoal }
+        zoomGoal = nil
+        if zoomArrived { liveZoom = nil }
+    }
+
+    private func zoomed(to value: Double, arrived: Bool) {
+        zoomArrived = arrived
+        guard liveZoom != nil else { return }
+        liveZoom = arrived && zoomGoal == nil ? nil : value
     }
 
     func use(_ preset: CameraPreset) {
@@ -149,7 +174,7 @@ final class Broadcast {
     }
 
     func select(_ id: String) async {
-        if cameraID != id { (reading, liveZoom) = (nil, nil) }
+        if cameraID != id { (reading, liveZoom, zoomGoal) = (nil, nil, nil) }
         cameraID = id
         do {
             let result = try await capture.select(cameraID: id, video: session.video, settings: cameraSettings, locked: session.lockAspect)

@@ -40,6 +40,7 @@ final class SessionLibrary {
     func delete(_ session: Session) async {
         await attempt { try await self.store.delete(session.id) }
         KeychainStore.delete(for: session.id)
+        Covers.delete(session.id)
     }
 
     private func attempt(reload: Bool = true, _ work: () async throws -> Void) async {

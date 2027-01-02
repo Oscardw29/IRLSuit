@@ -112,6 +112,7 @@ final class MicrophoneController {
 
     private func handle(_ event: MicrophonePolicy.Event) {
         let action = policy.handle(event)
+        if status != policy.status { Diary.note("micrófono: \(event) → \(policy.status)") }
         status = policy.status
         if event == .callStarted { device.pause() }
         if event == .callEnded { device.resetSilence() }

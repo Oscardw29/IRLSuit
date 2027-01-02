@@ -28,6 +28,9 @@ final class CameraCapture: NSObject, @unchecked Sendable {
     /// Avisa de que iOS quitó la cámara (`true`) o la devolvió (`false`).
     var onInterruption: (@Sendable (Bool) -> Void)?
 
+    /// Aumento real en cada instante del zoom; `true` cuando llegó.
+    var onZoom: (@Sendable (Double, Bool) -> Void)?
+
     private let queue = DispatchQueue(label: "com.irlsuit.camera", qos: .userInteractive)
     private let session = AVCaptureSession()
     private let output = AVCaptureVideoDataOutput()
@@ -45,6 +48,9 @@ final class CameraCapture: NSObject, @unchecked Sendable {
     /// Ajustes ya puestos en la cámara, para tocar solo lo que cambia.
     private var applied: CameraSettings?
     private var zoomTarget: Double?
+    private var zoomSpring = ZoomSpring(1)
+    private var isZooming = false
+    private var lastTick: CFTimeInterval = 0
     /// `tint` es `nil` al volver al automático: ahí el color ya lo lleva iOS.
     private var transition: (from: CameraLook, to: CameraLook, tint: Float?, start: CFTimeInterval)?
     private var ticker: DispatchSourceTimer?
@@ -110,11 +116,14 @@ final class CameraCapture: NSObject, @unchecked Sendable {
             let choice = sharper?.isExact == true ? sharper : normal
             fps = choice?.fps ?? video.fps
             if let choice, (try? device.lockForConfiguration()) != nil {
-                device.activeFormat = device.formats[choice.format.index]
-                let duration = CMTime(value: 1, timescale: CMTimeScale(choice.fps))
-                device.activeVideoMinFrameDuration = duration
-                device.activeVideoMaxFrameDuration = duration
+                guarded("formato de cámara") {
+                    device.activeFormat = device.formats[choice.format.index]
+                    let duration = CMTime(value: 1, timescale: CMTimeScale(choice.fps))
+                    device.activeVideoMinFrameDuration = duration
+                    device.activeVideoMaxFrameDuration = duration
+                }
                 device.unlockForConfiguration()
+                Diary.note("cámara \(device.localizedName): \(choice.format.width)×\(choice.format.height) a \(choice.fps), pedido \(video.resolution.rawValue) a \(video.fps)")
             }
             output.connection(with: .video)?.preferredVideoStabilizationMode = video.stabilization ? stabilization(for: device) : .off
             session.commitConfiguration()
@@ -123,6 +132,7 @@ final class CameraCapture: NSObject, @unchecked Sendable {
             watchRotation(of: device)
             applied = nil
             zoomTarget = nil
+            isZooming = false
             apply(settings, to: device)
             wantsRunning = true
             resume()
@@ -151,6 +161,7 @@ final class CameraCapture: NSObject, @unchecked Sendable {
             wantsRunning = false
             if session.isRunning { session.stopRunning() }
             zoomTarget = nil
+            isZooming = false
             transition = nil
             tickIfNeeded()
             #if targetEnvironment(simulator)
@@ -211,6 +222,10 @@ final class CameraCapture: NSObject, @unchecked Sendable {
     private func apply(_ settings: CameraSettings, to device: AVCaptureDevice) {
         guard (try? device.lockForConfiguration()) != nil else { return }
         defer { device.unlockForConfiguration() }
+        guarded("ajustes de cámara") { applyLocked(settings, to: device) }
+    }
+
+    private func applyLocked(_ settings: CameraSettings, to device: AVCaptureDevice) {
         let old = applied
         applied = settings
 
@@ -220,6 +235,7 @@ final class CameraCapture: NSObject, @unchecked Sendable {
         if old == nil {
             device.videoZoomFactor = factor(settings.zoom ?? natural, for: device)
         } else if old?.zoom != settings.zoom {
+            startZoom(from: Double(device.videoZoomFactor) * scale)
             zoomTarget = Double(factor(settings.zoom ?? natural, for: device)) * scale
             tickIfNeeded()
         }
@@ -285,13 +301,25 @@ final class CameraCapture: NSObject, @unchecked Sendable {
     // MARK: - Cambios graduales
 
     /// Zoom mientras se desliza el dedo. No se guarda: eso lo hace quien llama al soltar.
-    func zoom(to zoom: Double) {
+    func zoom(to zoom: Double, from current: Double) {
         queue.async { [self] in
-            guard let device else { return }
             applied?.zoom = zoom
-            zoomTarget = Double(factor(zoom, for: device)) * device.displayVideoZoomFactorMultiplier
+            if let device {
+                let scale = device.displayVideoZoomFactorMultiplier
+                startZoom(from: Double(device.videoZoomFactor) * scale)
+                zoomTarget = Double(factor(zoom, for: device)) * scale
+            } else {
+                startZoom(from: current)
+                zoomTarget = zoom
+            }
             tickIfNeeded()
         }
+    }
+
+    /// Conserva la inercia si ya venía en movimiento.
+    private func startZoom(from current: Double) {
+        if zoomTarget == nil { zoomSpring = ZoomSpring(max(current, 0.1)) }
+        isZooming = true
     }
 
     /// Lo que la cámara está usando ahora mismo; `nil` si no hay ninguna abierta.
@@ -361,18 +389,29 @@ final class CameraCapture: NSObject, @unchecked Sendable {
         timer.schedule(deadline: .now(), repeating: 1.0 / 60, leeway: .milliseconds(2))
         timer.setEventHandler { [weak self] in self?.tick() }
         ticker = timer
+        lastTick = CACurrentMediaTime()
         timer.resume()
     }
 
     private func tick() {
+        let now = CACurrentMediaTime()
+        let elapsed = min(now - lastTick, 0.05)
+        lastTick = now
+        if let target = zoomTarget {
+            zoomSpring.step(to: target, seconds: elapsed)
+            if zoomSpring.value == target { zoomTarget = nil }
+            onZoom?(zoomSpring.value, zoomTarget == nil)
+        }
+        defer { tickIfNeeded() }
         guard let device, (try? device.lockForConfiguration()) != nil else { return }
         defer { device.unlockForConfiguration() }
-        if let target = zoomTarget {
-            let scale = device.displayVideoZoomFactorMultiplier
-            let next = ZoomDrag.approach(Double(device.videoZoomFactor) * scale, to: target)
-            device.videoZoomFactor = factor(next, for: device)
-            if next == target { zoomTarget = nil }
-        }
+        guarded("cambio gradual") { advance(device) }
+    }
+
+    private func advance(_ device: AVCaptureDevice) {
+        let zoom = factor(zoomSpring.value, for: device)
+        if zoomTarget != nil || zoom != device.videoZoomFactor, isZooming { device.videoZoomFactor = zoom }
+        isZooming = zoomTarget != nil
         if let (from, to, tint, start) = transition {
             let time = CACurrentMediaTime() - start
             let left = Float(max(0, 1 - time / CameraLook.transition))
@@ -382,7 +421,6 @@ final class CameraCapture: NSObject, @unchecked Sendable {
                 transition = nil
             }
         }
-        tickIfNeeded()
     }
 
     private func watchRotation(of device: AVCaptureDevice) {

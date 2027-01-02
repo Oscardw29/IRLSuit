@@ -18,7 +18,8 @@ struct PanelContainer: View {
         VStack(spacing: 0) {
             header.padding(.horizontal, isSplit ? 10 : 8).padding(.top, 8).padding(.bottom, 6)
             if let panel {
-                WebPanel(id: panel.id, page: broadcast.panels.page(for: panel)) { link in
+                let page = broadcast.panels.page(for: panel)
+                WebPanel(id: panel.id, page: page.link ?? page) { link in
                     if let index = broadcast.session.panels.firstIndex(where: { $0.id == panel.id }) { broadcast.session.panels[index].url = link }
                 }
             } else {
@@ -63,7 +64,7 @@ struct PanelContainer: View {
     @ViewBuilder private var back: some View {
         if let panel {
             let page = broadcast.panels.page(for: panel)
-            if page.canGoBack { round("Volver", "chevron.left") { page.goBack() } }
+            if page.showsBack { round("Volver", "chevron.left") { page.goBack() } }
         }
     }
 

@@ -168,6 +168,8 @@ struct PressableStyle: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.94 : 1)
             .animation(.snappy(duration: 0.2), value: configuration.isPressed)
+            // Soltar justo en el borde también cuenta: la zona no se encoge con la animación.
+            .padding(5).contentShape(.rect).padding(-5)
     }
 }
 
@@ -180,6 +182,8 @@ struct MainButtonStyle: ButtonStyle {
             .background(.accentFill, in: .capsule)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.snappy(duration: 0.2), value: configuration.isPressed)
+            // Soltar justo en el borde también cuenta: la zona no se encoge con la animación.
+            .padding(5).contentShape(.rect).padding(-5)
     }
 }
 

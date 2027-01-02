@@ -20,6 +20,7 @@ enum Demo {
         }
     }
 
+    static var report: URL? { screen == "cierre" ? URL.temporaryDirectory.appending(path: "informe.txt") : nil }
     static var showsFan: Bool { screen == "abanico" }
     static var panelMode: ViewerView.PanelMode {
         switch screen {
@@ -35,6 +36,9 @@ enum Demo {
         let messages = [("#ff8a98", "nico_irl", "uy qué buena vista"), ("#8fd0ff", "Marta", "¿dónde es eso?"), ("#ffcf7a", "elTavo", "se oye perfecto 👌"),
                         ("#b9f0a0", "sofi.dev", "muestra el mercado!!"), ("#d9b3ff", "Juanpa", "acabo de llegar, qué me perdí"), ("#8fd0ff", "Marta", "gira la cámara porfa")]
         let rows = messages.map { "<p><b style='color:\($0.0)'>\($0.1)</b> \($0.2)</p>" }.joined()
+        if address.hasSuffix("escribir") {
+            return "<meta name=viewport content='width=device-width'><style>p{margin:6px 0}input{position:fixed;left:0;right:0;bottom:0;height:46px;box-sizing:border-box;padding:0 14px;border:0;background:#33363c;color:#fff;font-size:13px}</style><body style='margin:0;height:100vh;box-sizing:border-box;padding:6px 16px 52px;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;font:600 16px -apple-system;color:#fff'>\(rows)<p><a style='color:#8fd0ff' target=_blank href='https://example.com/'>enlace del chat</a></p><input placeholder='Enviar un mensaje'>"
+        }
         let sound = """
         <p id=r>…</p><script>
         const a=new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQQAAACAgICA');document.body.append(a);a.muted=false;a.volume=1;
@@ -47,7 +51,9 @@ enum Demo {
     }
 
     static func pretend(_ broadcast: Broadcast) async {
-        if ["aire", "chat", "abanico", "dividida", "transparente", "dividida-transparente", "selector"].contains(screen) { broadcast.engine.pretendLive() }
+        if ["aire", "zoom", "apagada", "chat", "abanico", "dividida", "transparente", "dividida-transparente", "selector"].contains(screen) { broadcast.engine.pretendLive() }
+        if screen == "apagada" { broadcast.toggleCamera() }
+        if screen == "zoom" { broadcast.dragZoom(to: 2.6) }
         // Cambia de cámara sin parar, para fotografiar el desenfoque.
         while screen == "cambio", !Task.isCancelled {
             await broadcast.swapCamera()
@@ -75,14 +81,15 @@ enum Demo {
         }
         guard let first = home.library.sessions.first else { return }
         switch screen {
-        case "inicio": break
+        case "inicio", "cierre": break
         case "enlace": home.showLink(first)
         case "todas": home.showAll()
         default:
             var session = first
-            let isPanel = ["chat", "abanico", "dividida", "transparente", "dividida-transparente", "sonido", "ajustes-paneles"].contains(screen)
+            let isPanel = ["escribir", "chat", "abanico", "dividida", "transparente", "dividida-transparente", "sonido", "ajustes-paneles"].contains(screen)
             session.panels = [Panel(name: "Chat", url: isPanel ? "demo:\(screen)" : "")]
             if isPanel { session.panels += ["Alertas", "Actividad", "Metas"].map { Panel(name: $0, url: "demo:otra") } }
+            if ["aire", "zoom", "apagada", "dividida"].contains(screen) { session.guides = Guides(grid: .thirds, showsLevel: true, showsInfo: true) }
             session.isChatTransparent = screen.hasSuffix("transparente")
             if screen == "ajustes-camara" { session.cameraSettings[session.cameras.a ?? ""] = CameraSettings(preset: .night) }
             home.open(session)
@@ -91,6 +98,7 @@ enum Demo {
     #else
     static let showsSettings = false
     static let showsCameras = false
+    static let report: URL? = nil
     static let showsFan = false
     static let panelMode = ViewerView.PanelMode.hidden
     static func page(_ address: String) -> String? { nil }

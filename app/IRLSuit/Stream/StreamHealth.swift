@@ -12,6 +12,11 @@ struct StreamHealth: Equatable {
     var codec = "?"
     var availableKbps: Int?
     var sentBytes: Int64 = 0
+    /// Lo que se envía de verdad, medido entre dos lecturas.
+    var sentKbps: Int?
+    var targetKbps: Int?
+    /// Paquetes que OBS no recibió, en porcentaje.
+    var lossPercent: Double?
     var limit = Limit.none
     var microphoneLevel: Double?
     /// Ida y vuelta hasta OBS, en milisegundos.
@@ -31,6 +36,9 @@ struct StreamHealth: Equatable {
         codec = (out.values["codecId"] as? String)
             .flatMap { report.statistics[$0]?.values["mimeType"] as? String }?
             .replacingOccurrences(of: "video/", with: "") ?? "?"
+        targetKbps = number(out, "targetBitrate").map { Int($0 / 1000) }
+        lossPercent = all.first { $0.type == "remote-inbound-rtp" && $0.values["kind"] as? String == "video" }
+            .flatMap { number($0, "fractionLost") }.map { $0 * 100 }
         availableKbps = all.lazy.filter { $0.type == "candidate-pair" }
             .compactMap { number($0, "availableOutgoingBitrate") }.first.map { Int($0 / 1000) }
         limit = switch out.values["qualityLimitationReason"] as? String {

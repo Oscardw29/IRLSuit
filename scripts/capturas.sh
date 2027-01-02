@@ -17,6 +17,10 @@ shot 2-nueva nueva NO
 shot 3-inicio inicio NO
 shot 5-aire aire NO
 shot 7-selector selector NO
+shot 34-zoom zoom NO 4
+shot 35-apagada apagada NO
+shot 36-aire-horizontal aire YES
+shot 37-cierre cierre NO
 shot 8-selector-horizontal selector YES
 shot 10-ajustes-camara ajustes-camara NO
 shot 11-enlace enlace NO
