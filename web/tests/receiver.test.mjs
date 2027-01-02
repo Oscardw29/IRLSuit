@@ -19,29 +19,37 @@ function setup({ playErrors = [] } = {}) {
     async view() { this.views++; },
     sendData(data, uuid) { this.sent.push([data, uuid]); return true; },
   });
-  const classes = new Set();
   const video = Object.assign(new EventTarget(), {
     muted: false,
     srcObject: null,
-    classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c) },
+    style: { opacity: 0 },
+    volume: 1,
     frame: null,
     async play() { const name = playErrors.shift(); if (name) throw Object.assign(new Error(name), { name }); },
     requestVideoFrameCallback(callback) { this.frame = callback; },
   });
   let clock = 0;
-  const receiver = new Receiver({ vdo, video, stream: STREAM, MediaStreamImpl: FakeMediaStream, now: () => clock });
+  const receiver = new Receiver({ video, stream: STREAM, fadeMs: 500, MediaStreamImpl: FakeMediaStream, now: () => clock });
+  receiver.attach(vdo);
   const statuses = [];
   receiver.onstatus = (s) => statuses.push(s);
   const emit = (type, detail) => vdo.dispatchEvent(new CustomEvent(type, { detail }));
   return {
     vdo, video, receiver, statuses, emit,
-    isLive: () => classes.has('live'),
+    opacity: () => Number(video.style.opacity.toFixed(2)),
     advance: (ms) => { clock += ms; },
     drawFrame: () => video.frame?.(),
+    /** Deja pasar el tiempo como en la página, con o sin imagen. */
+    run(ms, { frames = true } = {}) {
+      for (let t = 0; t < ms; t += 50) {
+        clock += 50;
+        if (frames) video.frame?.();
+        receiver.update();
+      }
+    },
     phoneSends: (uuid) => {
       emit('track', { uuid, streamID: STREAM, track: { kind: 'audio' } });
       emit('track', { uuid, streamID: STREAM, track: { kind: 'video' } });
-      video.dispatchEvent(new Event('playing'));
     },
   };
 }
@@ -86,12 +94,54 @@ test('el adiós tardío de una conexión vieja no tapa el video nuevo', () => {
   const s = setup();
   s.phoneSends('viejo');
   s.phoneSends('nuevo');
+  s.run(1000);
   s.emit('peerDisconnected', { uuid: 'viejo', streamID: STREAM });
-  assert.equal(s.isLive(), true);
+  s.run(1000);
+  assert.equal(s.opacity(), 1);
   s.emit('peerDisconnected', { uuid: 'nuevo', streamID: STREAM });
-  assert.equal(s.isLive(), false);
+  s.run(1000, { frames: false });
+  assert.equal(s.opacity(), 0);
   assert.equal(s.video.srcObject, null);
   assert.equal(s.statuses.at(-1), 'Sin señal');
+});
+
+test('imagen y sonido entran y salen a la par, y el último fotograma dura lo que el fade', () => {
+  const s = setup();
+  s.phoneSends('tel');
+  s.receiver.update();
+  assert.equal(s.opacity(), 0);
+  s.run(250);
+  assert.ok(s.opacity() > 0.3 && s.opacity() < 0.7, `a mitad: ${s.opacity()}`);
+  assert.equal(s.video.volume, Number(s.video.style.opacity));
+  s.run(500);
+  s.emit('dataReceived', { uuid: 'tel', data: { v: 1, type: 'bye' } });
+  s.emit('peerDisconnected', { uuid: 'tel' });
+  s.run(200, { frames: false });
+  assert.ok(s.video.srcObject, 'aún se desvanece');
+  s.run(500, { frames: false });
+  assert.equal(s.video.srcObject, null);
+});
+
+test('si la red se cae, sale sola y vuelve sola', () => {
+  const s = setup();
+  s.phoneSends('tel');
+  s.run(1000);
+  s.run(1400, { frames: false });
+  assert.equal(s.opacity(), 1);
+  s.run(1000, { frames: false });
+  assert.equal(s.opacity(), 0);
+  assert.ok(s.video.srcObject, 'la conexión sigue abierta');
+  s.run(1000);
+  assert.equal(s.opacity(), 1);
+});
+
+test('solo obedece al teléfono que está al aire', () => {
+  const s = setup();
+  s.phoneSends('tel');
+  s.run(1000);
+  s.emit('dataReceived', { uuid: 'otro', data: { v: 1, type: 'bye' } });
+  s.run(500);
+  assert.equal(s.opacity(), 1);
 });
 
 test('responde al ping y dice si se oye y a qué nivel', async () => {

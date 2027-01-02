@@ -1,4 +1,5 @@
 import { preferH264 } from '../common/codec.js';
+import { retryForever } from '../common/fader.js';
 import { parseSessionLink } from '../common/link.js';
 import { Receiver } from '../common/receiver.js';
 
@@ -23,19 +24,42 @@ function render(details = []) {
   diag.textContent = [status, ...details, `Página ${version}`].join('\n');
 }
 
-async function start({ room, stream, key }) {
-  const vdo = new VDONinjaSDK({ password: key, salt: 'vdo.ninja', label: 'OBS' });
-  const receiver = new Receiver({ vdo, video, stream });
+let vdo = null;
+let receiver = null;
+
+function start(link) {
+  receiver = new Receiver({ video, stream: link.stream, fadeMs: link.fade });
   receiver.onstatus = setStatus;
-  setStatus('Conectando');
-  await vdo.connect();
-  await vdo.joinRoom({ room });
-  setStatus('Esperando al teléfono');
-  receiver.view();
-  if (showDiag) setInterval(() => measure(vdo, receiver), 1000);
+  setInterval(() => receiver.update(), 33);
+  if (showDiag) setInterval(measure, 1000);
+  connect(link);
 }
 
-async function measure(vdo, receiver) {
+/** Conecta con la red de VDO.Ninja y, si se pierde del todo, vuelve a empezar. */
+async function connect(link) {
+  vdo = await retryForever(async () => {
+    setStatus('Conectando');
+    const next = new VDONinjaSDK({ password: link.key, salt: 'vdo.ninja', label: 'OBS' });
+    try {
+      await next.connect();
+      await next.joinRoom({ room: link.room });
+      return next;
+    } catch (error) {
+      await next.disconnect().catch(() => {});
+      throw error;
+    }
+  });
+  // El SDK deja de reintentar a los pocos intentos; un directo no puede rendirse.
+  vdo.addEventListener('reconnectFailed', () => {
+    vdo.disconnect().catch(() => {});
+    connect(link);
+  }, { once: true });
+  receiver.attach(vdo);
+  receiver.view();
+  setStatus('Esperando al teléfono');
+}
+
+async function measure() {
   const pc = receiver.publisher && vdo.connections.get(receiver.publisher)?.viewer?.pc;
   if (!pc) return render();
   const stats = [...(await pc.getStats()).values()];
@@ -53,5 +77,5 @@ async function measure(vdo, receiver) {
   ]);
 }
 
-if (link) start(link).catch((error) => setStatus(`Error: ${error?.message ?? 'sin conexión'}. Actualiza la fuente.`));
+if (link) start(link);
 else setStatus('Enlace incompleto. Cópialo de nuevo desde la app.');
