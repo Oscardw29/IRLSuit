@@ -31,7 +31,7 @@ def build_source(ipa, url, icon, date):
             "name": info["CFBundleDisplayName"],
             "bundleIdentifier": info["CFBundleIdentifier"],
             "developerName": "IRLSuit",
-            "localizedDescription": "App de pruebas de la fase 0 de IRLSuit.",
+            "localizedDescription": "Transmite la cámara del iPhone a OBS desde cualquier lugar.",
             "iconURL": icon,
             "appPermissions": {"entitlements": [], "privacy": privacy},
             "versions": [{
@@ -50,8 +50,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("ipa", "url", "icon", "date", "out"):
         parser.add_argument(f"--{name}", required=True)
+    parser.add_argument("--extra", help="JSON de otra app que se ofrece en la misma fuente")
     args = parser.parse_args()
     source = build_source(args.ipa, args.url, args.icon, args.date)
+    if args.extra:
+        with open(args.extra, encoding="utf-8") as f:
+            source["apps"].append(json.load(f))
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(source, f, ensure_ascii=False, indent=2)
 

@@ -1,55 +1,41 @@
-name: IRLSuitPruebas
+# app/Pruebas quedó congelada en la versión 0.0.8 y ya no se compila.
+name: IRLSuit
 options:
   bundleIdPrefix: com.irlsuit
   deploymentTarget:
     iOS: "26.0"
 settings:
   base:
+    # Los SDK de WebRTC y VDO.Ninja no están anotados para Swift 6; el núcleo sí usa el modo 6.
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.0.0"
     CURRENT_PROJECT_VERSION: "0"
 packages:
+  IRLSuitCore:
+    path: Core
   VDONinja:
     path: ../Vendor/ninjasdk/swift
   WebRTC:
     url: https://github.com/stasel/WebRTC.git
     minorVersion: 137.0.0
-  MetaWearables:
-    url: https://github.com/meta/meta-wearables-dat-ios
-    exactVersion: 1.2.0
 targets:
-  Pruebas:
+  IRLSuit:
     type: application
     platform: iOS
-    sources: [Pruebas]
+    sources: [IRLSuit]
     dependencies:
+      - package: IRLSuitCore
       - package: VDONinja
       - package: WebRTC
-      - package: MetaWearables
-        product: MWDATCore
-      - package: MetaWearables
-        product: MWDATCamera
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.irlsuit.pruebas
-        INFOPLIST_FILE: Pruebas/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: com.irlsuit.app
+        INFOPLIST_FILE: IRLSuit/Info.plist
         GENERATE_INFOPLIST_FILE: false
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-  PruebasTests:
-    type: bundle.unit-test
-    platform: iOS
-    sources: [PruebasTests]
-    dependencies:
-      - target: Pruebas
-    settings:
-      base:
-        GENERATE_INFOPLIST_FILE: true
 schemes:
-  Pruebas:
+  IRLSuit:
     build:
       targets:
-        Pruebas: all
-        PruebasTests: [test]
-    test:
-      targets: [PruebasTests]
+        IRLSuit: all

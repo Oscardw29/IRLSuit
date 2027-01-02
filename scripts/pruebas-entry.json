@@ -1,0 +1,25 @@
+{
+  "name": "IRLSuit Pruebas",
+  "bundleIdentifier": "com.irlsuit.pruebas",
+  "developerName": "IRLSuit",
+  "localizedDescription": "App de pruebas de la fase 0 de IRLSuit.",
+  "iconURL": "https://raw.githubusercontent.com/Oscardw29/IRLSuit/7507fe0f84f097a3c1217b9666eed0ead911e9f5/app/Pruebas/Assets.xcassets/AppIcon.appiconset/icon.png",
+  "appPermissions": {
+    "entitlements": [],
+    "privacy": {
+      "NSBluetoothAlwaysUsageDescription": "Recibe el video de tus gafas Ray-Ban Meta.",
+      "NSCameraUsageDescription": "Envía la imagen de la cámara a tu OBS.",
+      "NSMicrophoneUsageDescription": "Envía el sonido del micrófono a tu OBS."
+    }
+  },
+  "versions": [
+    {
+      "version": "0.0.8",
+      "buildVersion": "8",
+      "date": "2027-01-02",
+      "downloadURL": "https://github.com/Oscardw29/IRLSuit/releases/download/pruebas-8/IRLSuitPruebas.ipa",
+      "size": 8733990,
+      "minOSVersion": "26.0"
+    }
+  ]
+}
