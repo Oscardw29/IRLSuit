@@ -1,0 +1,138 @@
+import Foundation
+
+/// Una transmisión guardada con toda su configuración. La clave del enlace vive en el llavero.
+public struct Session: Identifiable, Equatable, Sendable, Codable {
+    public var id = UUID()
+    public var name: String
+    public var link = LinkIDs.random()
+    public var video = VideoSettings()
+    public var cameras = CameraPair()
+    /// Ajustes de cada cámara por su identificador.
+    public var cameraSettings: [String: CameraSettings] = [:]
+    public var audio = AudioSettings()
+    /// Conserva la relación de aspecto aunque se gire el teléfono.
+    public var lockAspect = false
+    public var fadeMilliseconds = 500
+    public var lastUsed = Date(timeIntervalSince1970: 0)
+
+    public init(name: String) { self.name = name }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        link = try c.decode(LinkIDs.self, forKey: .link)
+        video = try c.value(.video, or: video)
+        cameras = try c.value(.cameras, or: cameras)
+        cameraSettings = try c.value(.cameraSettings, or: cameraSettings)
+        audio = try c.value(.audio, or: audio)
+        lockAspect = try c.value(.lockAspect, or: lockAspect)
+        fadeMilliseconds = try c.value(.fadeMilliseconds, or: fadeMilliseconds)
+        lastUsed = try c.value(.lastUsed, or: lastUsed)
+    }
+}
+
+public enum Resolution: String, Codable, CaseIterable, Sendable {
+    case p720, p1080, p2160
+
+    /// Lado corto de la imagen, en píxeles.
+    public var shortSide: Int {
+        switch self {
+        case .p720: 720
+        case .p1080: 1080
+        case .p2160: 2160
+        }
+    }
+}
+
+public struct VideoSettings: Equatable, Sendable, Codable {
+    /// Qué cuidar cuando la red no alcanza.
+    public enum Priority: String, Codable, CaseIterable, Sendable { case smooth, sharp }
+
+    public var resolution: Resolution
+    public var fps: Int
+    /// Tope elegido por el usuario; `nil` es automático.
+    public var maxKbps: Int?
+    public var priority: Priority
+    public var stabilization: Bool
+
+    public init(resolution: Resolution = .p1080, fps: Int = 30, maxKbps: Int? = nil,
+                priority: Priority = .smooth, stabilization: Bool = true) {
+        self.resolution = resolution
+        self.fps = fps
+        self.maxKbps = maxKbps
+        self.priority = priority
+        self.stabilization = stabilization
+    }
+
+    public init(from decoder: Decoder) throws {
+        self.init()
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        resolution = try c.value(.resolution, or: resolution)
+        fps = try c.value(.fps, or: fps)
+        maxKbps = try c.decodeIfPresent(Int.self, forKey: .maxKbps)
+        priority = try c.value(.priority, or: priority)
+        stabilization = try c.value(.stabilization, or: stabilization)
+    }
+}
+
+/// Las dos cámaras entre las que alterna el botón de intercambiar.
+public struct CameraPair: Equatable, Sendable, Codable {
+    public var a: String?
+    public var b: String?
+    public init(a: String? = nil, b: String? = nil) { self.a = a; self.b = b }
+}
+
+/// Ajustes manuales de una cámara. `nil` significa automático.
+public struct CameraSettings: Equatable, Sendable, Codable {
+    public var zoom: Double
+    public var iso: Double?
+    /// Tiempo de exposición en segundos.
+    public var exposure: Double?
+    /// Posición del lente, de 0 (cerca) a 1 (lejos).
+    public var focus: Double?
+    /// Temperatura de color en kelvin.
+    public var whiteBalance: Double?
+
+    public init(zoom: Double = 1, iso: Double? = nil, exposure: Double? = nil, focus: Double? = nil, whiteBalance: Double? = nil) {
+        self.zoom = zoom
+        self.iso = iso
+        self.exposure = exposure
+        self.focus = focus
+        self.whiteBalance = whiteBalance
+    }
+}
+
+public struct AudioSettings: Equatable, Sendable, Codable {
+    public enum Latency: String, Codable, CaseIterable, Sendable { case low, balanced, stable }
+
+    /// Entrada elegida; `nil` es la que decida iOS.
+    public var inputID: String?
+    public var gainDB = 0.0
+    public var noiseSuppression = true
+    public var echoCancellation = true
+    /// Umbral de la puerta de ruido; `nil` es apagada.
+    public var gateDB: Double?
+    public var sampleRate = 48000
+    public var latency = Latency.balanced
+
+    public init() {}
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        inputID = try c.decodeIfPresent(String.self, forKey: .inputID)
+        gainDB = try c.value(.gainDB, or: gainDB)
+        noiseSuppression = try c.value(.noiseSuppression, or: noiseSuppression)
+        echoCancellation = try c.value(.echoCancellation, or: echoCancellation)
+        gateDB = try c.decodeIfPresent(Double.self, forKey: .gateDB)
+        sampleRate = try c.value(.sampleRate, or: sampleRate)
+        latency = try c.value(.latency, or: latency)
+    }
+}
+
+extension KeyedDecodingContainer {
+    /// Un campo que no existía cuando se guardó el archivo toma su valor inicial.
+    func value<T: Decodable>(_ key: Key, or initial: T) throws -> T {
+        try decodeIfPresent(T.self, forKey: key) ?? initial
+    }
+}

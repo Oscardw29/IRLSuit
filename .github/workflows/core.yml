@@ -1,0 +1,14 @@
+name: Núcleo
+
+on:
+  push:
+    paths: ["app/Core/**", ".github/workflows/core.yml"]
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    container: swift:6.1-noble
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test --package-path app/Core

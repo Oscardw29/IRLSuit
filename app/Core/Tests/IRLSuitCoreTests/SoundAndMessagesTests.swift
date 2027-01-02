@@ -1,0 +1,52 @@
+import Foundation
+import XCTest
+@testable import IRLSuitCore
+
+final class SoundAndMessagesTests: XCTestCase {
+    func testACallWarnsAndTheMicrophoneComesBackAlone() {
+        var policy = MicrophonePolicy()
+        XCTAssertEqual(policy.handle(.activated), .none)
+        XCTAssertEqual(policy.handle(.interrupted), .none)
+        XCTAssertEqual(policy.status, .busy)
+        XCTAssertEqual(policy.handle(.resumed), .activate)
+        XCTAssertEqual(policy.handle(.failed), .retryLater) // la llamada aún no soltó el micrófono
+        XCTAssertEqual(policy.status, .busy)
+        XCTAssertEqual(policy.handle(.activated), .none)
+        XCTAssertEqual(policy.status, .working)
+    }
+
+    func testLosingTheChosenInputFallsBackToTheIPhone() {
+        var policy = MicrophonePolicy()
+        _ = policy.handle(.activated)
+        XCTAssertEqual(policy.handle(.inputLost(name: "DJI MIC")), .useBuiltIn)
+        XCTAssertEqual(policy.status, .replaced(lost: "DJI MIC"))
+    }
+
+    func testDeniedPermissionDoesNotRetry() {
+        var policy = MicrophonePolicy()
+        XCTAssertEqual(policy.handle(.denied), .none)
+        XCTAssertEqual(policy.handle(.failed), .none)
+        XCTAssertEqual(policy.status, .denied)
+    }
+
+    func testMessagesMatchThePage() throws {
+        func json(_ m: PeerMessage) throws -> NSDictionary {
+            try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(m)) as? NSDictionary)
+        }
+        XCTAssertEqual(try json(.video(on: false)), ["v": 1, "type": "video", "on": false])
+        XCTAssertEqual(try json(.bye), ["v": 1, "type": "bye"])
+        XCTAssertEqual(try json(.ping(t: 7)), ["v": 1, "type": "ping", "t": 7])
+    }
+
+    func testGateClosesAfterItsHoldAndOpensFast() {
+        var gate = NoiseGate(thresholdDB: -40, sampleRate: 48000)
+        let quiet = [Float](repeating: 0.001, count: 48000), loud = [Float](repeating: 0.5, count: 4800)
+        var opening = loud; gate.process(&opening)
+        XCTAssertEqual(opening[479], 0.5, accuracy: 0.02) // abierta en menos de 10 ms
+        var closing = quiet; gate.process(&closing)
+        XCTAssertEqual(closing[4800], 0.001, accuracy: 0.0001) // a 100 ms sigue abierta
+        XCTAssertEqual(closing[24000], 0, accuracy: 0.00001)   // a 500 ms, cerrada
+        var reopening = loud; gate.process(&reopening)
+        for i in 1..<480 { XCTAssertLessThan(abs(reopening[i] - reopening[i - 1]), 0.02) }
+    }
+}
