@@ -3,6 +3,8 @@ import AVFoundation
 struct CameraDescriptor: Identifiable, Hashable, Sendable {
     let id: String
     let name: String
+    let detail: String
+    let symbol: String
     let isFront: Bool
 }
 
@@ -22,16 +24,19 @@ enum CameraCatalog {
     static let all: [CameraDescriptor] = {
         #if targetEnvironment(simulator)
         return [
-            CameraDescriptor(id: syntheticID, name: "Trasera", isFront: false),
-            CameraDescriptor(id: syntheticID + "-gran", name: "Trasera 0,5×", isFront: false),
-            CameraDescriptor(id: syntheticID + "-frontal", name: "Frontal", isFront: true),
+            CameraDescriptor(id: syntheticID, name: "Trasera 1×", detail: "Principal", symbol: "camera.fill", isFront: false),
+            CameraDescriptor(id: syntheticID + "-gran", name: "Trasera 0,5×", detail: "Gran angular", symbol: "arrow.up.left.and.arrow.down.right", isFront: false),
+            CameraDescriptor(id: syntheticID + "-frontal", name: "Frontal", detail: "Te ves tú", symbol: "person.fill", isFront: true),
         ]
         #else
         let types: [AVCaptureDevice.DeviceType] = [
             .builtInTripleCamera, .builtInWideAngleCamera, .builtInUltraWideCamera, .builtInTelephotoCamera,
         ]
         let found = AVCaptureDevice.DiscoverySession(deviceTypes: types, mediaType: .video, position: .unspecified).devices
-        return found.map { CameraDescriptor(id: $0.uniqueID, name: name(of: $0), isFront: $0.position == .front) }
+        return found.map {
+            let text = describe($0)
+            return CameraDescriptor(id: $0.uniqueID, name: text.name, detail: text.detail, symbol: text.symbol, isFront: $0.position == .front)
+        }
         #endif
     }()
 
@@ -40,14 +45,17 @@ enum CameraCatalog {
         (all.first { !$0.isFront }?.id, all.first(where: \.isFront)?.id)
     }
 
-    private static func name(of device: AVCaptureDevice) -> String {
-        if device.position == .front { return device.deviceType == .builtInUltraWideCamera ? "Frontal ancha" : "Frontal" }
+    private static func describe(_ device: AVCaptureDevice) -> (name: String, detail: String, symbol: String) {
+        if device.position == .front {
+            return device.deviceType == .builtInUltraWideCamera
+                ? ("Frontal ancha", "Cabe más gente", "person.2.fill") : ("Frontal", "Te ves tú", "person.fill")
+        }
         return switch device.deviceType {
-        case .builtInTripleCamera: "Trasera automática"
-        case .builtInWideAngleCamera: "Trasera 1×"
-        case .builtInUltraWideCamera: "Trasera 0,5×"
-        case .builtInTelephotoCamera: "Trasera teleobjetivo"
-        default: device.localizedName
+        case .builtInTripleCamera: ("Trasera automática", "Cambia de lente con el zoom", "camera.aperture")
+        case .builtInWideAngleCamera: ("Trasera 1×", "Principal", "camera.fill")
+        case .builtInUltraWideCamera: ("Trasera 0,5×", "Gran angular", "arrow.up.left.and.arrow.down.right")
+        case .builtInTelephotoCamera: ("Trasera teleobjetivo", "Para lo lejano", "plus.magnifyingglass")
+        default: (device.localizedName, "", "camera.fill")
         }
     }
 }

@@ -37,7 +37,8 @@ final class StreamEngine {
     @ObservationIgnored private var video = VideoSettings()
     @ObservationIgnored private var audio = AudioSettings()
     @ObservationIgnored private var isVideoOn = true
-    @ObservationIgnored private var liveSince: Date?
+    /// Cuándo empezó a recibir OBS esta transmisión.
+    @ObservationIgnored private(set) var liveSince: Date?
     @ObservationIgnored private var needsRestart = false
     /// Última respuesta de cada página de OBS conectada.
     @ObservationIgnored private var peers: [String: Date] = [:]
@@ -88,6 +89,7 @@ final class StreamEngine {
         self.run = nil
         await close()
         health = nil
+        liveSince = nil
         state = .idle
     }
 
@@ -238,3 +240,15 @@ final class StreamEngine {
         _ = vdo?.sendData(object)
     }
 }
+
+#if targetEnvironment(simulator)
+extension StreamEngine {
+    /// Estado de ejemplo para las capturas.
+    func pretendLive() {
+        var sample = StreamHealth()
+        (sample.width, sample.height, sample.fps, sample.availableKbps, sample.roundTrip, sample.sentBytes) = (1080, 1920, 30, 7800, 48, 812_000_000)
+        health = sample
+        state = .live(since: .now.addingTimeInterval(-754))
+    }
+}
+#endif

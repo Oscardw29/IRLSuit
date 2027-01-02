@@ -4,43 +4,58 @@ import SwiftUI
 /// Ajustes de la sesión. Se aplican al momento, sin detener la transmisión.
 struct SettingsView: View {
     @Bindable var broadcast: Broadcast
+    @State private var page = Demo.settingsPage ?? .video
     @State private var confirmsRenew = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             Form {
-                video
-                camera
-                audio
-                orientation
-                obs
+                switch page {
+                case .video: video; orientation
+                case .camera: camera
+                case .audio: audio
+                case .obs: obs
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .contentMargins(.top, 8, for: .scrollContent)
+            .safeAreaInset(edge: .top) {
+                Picker("Sección", selection: $page) { ForEach(Page.allCases, id: \.self) { Text($0.rawValue) } }
+                    .pickerStyle(.segmented).controlSize(.large).padding(.horizontal, 20).padding(.bottom, 4)
             }
             .navigationTitle("Ajustes")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Listo", role: .confirm) { dismiss() } }
+            .toolbar { Button(role: .close) { dismiss() } }
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+    }
+
+    enum Page: String, CaseIterable { case video = "Video", camera = "Cámara", audio = "Audio", obs = "OBS" }
+
+    /// Pocas opciones a la vista, sin abrir un menú.
+    private func segments<T: Hashable>(_ title: String, _ selection: Binding<T>, _ options: [(value: T, name: String)]) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text(title)
+            Picker(title, selection: selection) {
+                ForEach(options, id: \.value) { Text($0.name).tag($0.value) }
+            }
+            .pickerStyle(.segmented).labelsHidden()
+        }
+        .padding(.vertical, 4)
     }
 
     // MARK: - Video
 
     private var video: some View {
         Section {
-            Picker("Resolución", selection: $broadcast.session.video.resolution) {
-                ForEach(Resolution.allCases, id: \.self) { Text($0.label) }
-            }
-            Picker("Fotogramas por segundo", selection: $broadcast.session.video.fps) {
-                ForEach([24, 30, 60], id: \.self) { Text("\($0)") }
-            }
+            segments("Resolución", $broadcast.session.video.resolution, Resolution.allCases.map { ($0, $0.label) })
+            segments("Fotogramas por segundo", $broadcast.session.video.fps, [24, 30, 60].map { ($0, "\($0)") })
+            segments("Si la red no alcanza", $broadcast.session.video.priority, [(.smooth, "Fluidez"), (.sharp, "Nitidez")])
             Picker("Datos por segundo", selection: $broadcast.session.video.maxKbps) {
                 Text("Automático").tag(Int?.none)
                 ForEach([2000, 4000, 6000, 8000, 12000, 20000], id: \.self) { Text("Hasta \($0 / 1000) Mbps").tag(Int?.some($0)) }
-            }
-            Picker("Si la red no alcanza", selection: $broadcast.session.video.priority) {
-                Text("Cuidar la fluidez").tag(VideoSettings.Priority.smooth)
-                Text("Cuidar la nitidez").tag(VideoSettings.Priority.sharp)
             }
             Toggle("Estabilización", isOn: $broadcast.session.video.stabilization)
         } header: {
@@ -109,9 +124,7 @@ struct SettingsView: View {
             Picker("Frecuencia", selection: $broadcast.session.audio.sampleRate) {
                 ForEach([16000, 44100, 48000], id: \.self) { Text("\(Double($0) / 1000, format: .number) kHz") }
             }
-            Picker("Latencia", selection: $broadcast.session.audio.latency) {
-                ForEach(AudioSettings.Latency.allCases, id: \.self) { Text($0.label) }
-            }
+            segments("Latencia", $broadcast.session.audio.latency, AudioSettings.Latency.allCases.map { ($0, $0.label) })
         } header: {
             Text("Audio")
         } footer: {
@@ -170,7 +183,7 @@ private struct SliderRow: View {
         VStack(alignment: .leading, spacing: 4) {
             LabeledContent(title) { Text(format(value)).monospacedDigit() }
             if range.lowerBound < range.upperBound {
-                Slider(value: $value, in: range).accessibilityLabel(title).accessibilityValue(format(value))
+                Slider(value: $value, in: range).tint(.white).accessibilityLabel(title).accessibilityValue(format(value))
             }
         }
     }
@@ -201,6 +214,7 @@ private struct AutoRow: View {
                 }
                 if let current = value {
                     Slider(value: Binding(get: { current }, set: { value = $0 }), in: range)
+                        .tint(.white)
                         .accessibilityLabel(title).accessibilityValue(format(current))
                 }
             }

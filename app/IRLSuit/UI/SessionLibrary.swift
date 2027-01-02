@@ -25,6 +25,7 @@ final class SessionLibrary {
 
     func save(_ session: Session) {
         if let index = sessions.firstIndex(where: { $0.id == session.id }) { sessions[index] = session }
+        sessions.sort { $0.lastUsed > $1.lastUsed }
         Task { await attempt(reload: false) { try await self.store.save(session) } }
     }
 

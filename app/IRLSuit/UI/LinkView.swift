@@ -16,14 +16,16 @@ struct LinkView: View {
                     step(3, "Marca la casilla para controlar el audio desde OBS y pulsa Aceptar.")
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background { AppBackground() }
             .navigationTitle("Conectar con OBS")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Listo", role: .confirm) { dismiss() } }
+            .toolbar { Button(role: .close) { dismiss() } }
         }
     }
 
     private func step(_ number: Int, _ text: String) -> some View {
-        Label { Text(text) } icon: { Image(systemName: "\(number).circle.fill").foregroundStyle(.tint) }
+        Label { Text(text) } icon: { Image(systemName: "\(number).circle.fill").foregroundStyle(Color.accentPink) }
     }
 }
 
@@ -38,13 +40,14 @@ struct LinkSection: View {
 
     var body: some View {
         Section {
-            ShareLink(item: url) { Label("Enviar a mi PC", systemImage: "square.and.arrow.up") }
+            ShareLink(item: url) { Label("Enviar a mi PC", systemImage: "square.and.arrow.up") }.tint(.accentPink)
             Button(copied ? "Copiado" : "Copiar enlace", systemImage: copied ? "checkmark" : "doc.on.doc") {
                 // Caduca a los 10 minutos y no pasa a otros dispositivos.
                 UIPasteboard.general.setItems([[UIPasteboard.typeAutomatic: url.absoluteString]],
                                               options: [.localOnly: true, .expirationDate: Date.now.addingTimeInterval(600)])
                 copied = true
             }
+            .tint(.accentPink)
         } header: {
             Text("Enlace de «\(session.name)»")
         } footer: {

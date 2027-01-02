@@ -16,6 +16,8 @@ public struct Session: Identifiable, Equatable, Sendable, Codable {
     public var lockedPortrait = false
     public var fadeMilliseconds = 500
     public var lastUsed = Date(timeIntervalSince1970: 0)
+    /// Segundos al aire de la última transmisión que llegó a OBS; `nil` si aún no hubo ninguna.
+    public var lastDuration: Double?
 
     public init(name: String) { self.name = name }
 
@@ -32,6 +34,7 @@ public struct Session: Identifiable, Equatable, Sendable, Codable {
         lockedPortrait = try c.value(.lockedPortrait, or: lockedPortrait)
         fadeMilliseconds = try c.value(.fadeMilliseconds, or: fadeMilliseconds)
         lastUsed = try c.value(.lastUsed, or: lastUsed)
+        lastDuration = try c.decodeIfPresent(Double.self, forKey: .lastDuration)
     }
 }
 

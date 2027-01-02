@@ -12,17 +12,18 @@ shot() { # nombre pantalla horizontal
 }
 xcrun simctl status_bar "$SIMULATOR" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 || true
 xcrun simctl privacy "$SIMULATOR" grant camera $app; xcrun simctl privacy "$SIMULATOR" grant microphone $app
-xcrun simctl ui "$SIMULATOR" appearance light
 shot 1-vacio vacio NO 15
-shot 2-inicio inicio NO
-xcrun simctl ui "$SIMULATOR" appearance dark
-shot 3-inicio-oscuro inicio NO
-shot 4-enlace enlace NO
-shot 5-visor visor NO
-shot 6-visor-horizontal visor YES
-shot 7-ajustes ajustes NO
-shot 8-ajustes-horizontal ajustes YES
+shot 2-nueva nueva NO
+shot 3-inicio inicio NO
+shot 4-visor visor NO
+shot 5-aire aire NO
+shot 6-aire-horizontal aire YES
+shot 7-selector selector NO
+shot 8-selector-horizontal selector YES
+shot 9-ajustes ajustes NO
+shot 10-ajustes-camara ajustes-camara NO
+shot 11-enlace enlace NO
 xcrun simctl ui "$SIMULATOR" content_size accessibility-large
-shot 9-ajustes-texto-grande ajustes NO
-shot 10-inicio-texto-grande inicio NO
+shot 12-inicio-texto-grande inicio NO
+shot 13-aire-texto-grande aire NO
 ls -la capturas

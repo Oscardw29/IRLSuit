@@ -21,8 +21,10 @@ final class Broadcast {
     @ObservationIgnored private let capture = CameraCapture()
     @ObservationIgnored private let missingNotice: String?
     @ObservationIgnored private let save: (Session) -> Void
+    /// Se abrió con «Transmitir»: sale al aire en cuanto la cámara está lista.
+    @ObservationIgnored private var startsLive: Bool
 
-    init(session: Session, save: @escaping (Session) -> Void) {
+    init(session: Session, startsLive: Bool = false, save: @escaping (Session) -> Void) {
         var session = session
         let initial = CameraCatalog.defaultPair
         let known = Set(CameraCatalog.all.map(\.id))
@@ -34,6 +36,7 @@ final class Broadcast {
         session.lastUsed = .now
         self.session = session
         self.save = save
+        self.startsLive = startsLive
         cameraID = session.cameras.a ?? CameraCatalog.all.first?.id ?? ""
         engine = StreamEngine(sink: sink, microphone: microphone.device)
         capture.onFrame = { [sink] buffer, time in sink.push(buffer, time: time) }
@@ -63,6 +66,12 @@ final class Broadcast {
 
     func toggleLive() async { engine.isRunning ? await stop() : await start() }
 
+    func startIfAsked() async {
+        guard startsLive, !engine.isRunning else { return }
+        startsLive = false
+        await start()
+    }
+
     private func start() async {
         UIApplication.shared.isIdleTimerDisabled = true
         engine.setVideo(on: isCameraOn)
@@ -71,6 +80,7 @@ final class Broadcast {
     }
 
     private func stop() async {
+        if let since = engine.liveSince { session.lastDuration = Date.now.timeIntervalSince(since) }
         await engine.stop()
         microphone.stop()
         UIApplication.shared.isIdleTimerDisabled = false
