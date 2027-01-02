@@ -2,7 +2,7 @@
 
 Lo que ya está hecho, pero todavía no se ha comprobado en el iPhone. Se actualiza cada vez que se avanza sin probar algo.
 
-Última actualización: 2 de enero de 2027, con IRLSuit 0.1.22 (fase 2).
+Última actualización: 2 de enero de 2027, con las correcciones a la 0.1.22.
 
 ## Antes de usar la app en un directo de verdad
 
@@ -36,17 +36,16 @@ Pasos para preparar los paneles: [guía de la fase 2](fase-2-guia.md).
 |---|---|---|
 | ☐ 17 | Pegar el enlace de tu chat de siempre y abrir el círculo | Se ve el chat; si inicias sesión, puedes escribir |
 | ☐ 18 | En directo, tocar cosas que suenen dentro de un panel, como una alerta de prueba | En el iPhone y en OBS no se oye nada del panel, y tu voz sigue |
-| ☐ 19 | En directo, tocar un enlace del chat | Se abre dentro del panel, sin salir de IRLSuit, y el video sigue en OBS |
 | ☐ 20 | Mantener el círculo presionado, de pie y en horizontal | Las pestañas salen de él y ninguna se sale de la pantalla |
-| ☐ 21 | Mantener **Cambiar** y deslizar | Zoom suave, también entre lentes con **Trasera automática** |
 | ☐ 22 | Probar los siete presets en la calle y en un cuarto, mirando OBS | El cambio es gradual, también al volver a Auto |
 | ☐ 23 | Chat transparente con tu chat sin fondo | Se lee sobre la cámara y los toques pasan |
 | ☐ 24 | Mantener **Pestañas**, deslizar y soltar | Se abre esa pestaña en pantalla dividida |
-| ☐ 25 | Escribir en el chat en pantalla dividida | El teclado no tapa el texto y la cámara no cambia en OBS |
 | ☐ 26 | Cerrar el chat 5 minutos y volver a abrirlo | Aparecen los mensajes nuevos |
 | ☐ 27 | 20 minutos en directo con el chat abierto, girando y cambiando de pestaña | OBS no nota nada. Anota si el iPhone se calienta |
 
 ## De tus correcciones sobre la 0.1.22
+
+Reemplazan a las pruebas 19, 21 y 25, que fallaron en la 0.1.22.
 
 En el simulador ya pasan con toques reales: el borde de los botones, los enlaces, el zoom, el teclado y la cámara apagada.
 
