@@ -26,10 +26,16 @@ struct SettingsView: View {
             }
             .navigationTitle("Ajustes")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button(role: .close) { dismiss() } }
+            .toolbar { Button(role: .close) { dismiss() }.tint(.white) }
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        .presentationBackground {
+            ZStack {
+                Rectangle().fill(.thinMaterial)
+                Color.black.opacity(0.5)
+            }
+        }
     }
 
     enum Page: String, CaseIterable { case video = "Video", camera = "Cámara", audio = "Audio", obs = "OBS" }
@@ -58,8 +64,6 @@ struct SettingsView: View {
                 ForEach([2000, 4000, 6000, 8000, 12000, 20000], id: \.self) { Text("Hasta \($0 / 1000) Mbps").tag(Int?.some($0)) }
             }
             Toggle("Estabilización", isOn: $broadcast.session.video.stabilization)
-        } header: {
-            Text("Video")
         } footer: {
             let policy = SendingPolicy(broadcast.session.video)
             Text("Hasta \(Double(policy.maxKbps) * 3600 / 8 / 1_000_000, format: .number.precision(.fractionLength(1))) GB por hora con buena señal.")
@@ -83,8 +87,6 @@ struct SettingsView: View {
                 $0 < 0.34 ? "Cerca" : $0 < 0.67 ? "Medio" : "Lejos"
             }
             AutoRow(title: "Balance de blancos", value: $broadcast.cameraSettings.whiteBalance, range: limits.hasWhiteBalance ? 2500...9000 : nil, initial: 5500) { "\(Int($0)) K" }
-        } header: {
-            Text("Cámara")
         } footer: {
             Text("El botón de intercambiar alterna entre la A y la B. El resto se guarda para «\(CameraCatalog.all.first { $0.id == broadcast.cameraID }?.name ?? "esta cámara")». Si fijas la ISO o la exposición, la otra deja de ajustarse sola.")
         }
@@ -125,8 +127,6 @@ struct SettingsView: View {
                 ForEach([16000, 44100, 48000], id: \.self) { Text("\(Double($0) / 1000, format: .number) kHz") }
             }
             segments("Latencia", $broadcast.session.audio.latency, AudioSettings.Latency.allCases.map { ($0, $0.label) })
-        } header: {
-            Text("Audio")
         } footer: {
             Text("En automático usa el micrófono conectado por cable y, si no hay, el del iPhone. «Estable» suma casi un segundo de retraso, pero aguanta mejor una red mala.")
         }
@@ -138,8 +138,6 @@ struct SettingsView: View {
     private var orientation: some View {
         Section {
             Toggle("Girar automáticamente", isOn: Binding(get: { !broadcast.session.lockAspect }, set: { broadcast.session.lockAspect = !$0 }))
-        } header: {
-            Text("Orientación")
         } footer: {
             Text("Apagado, la imagen conserva su forma actual aunque gires el iPhone, y sigue derecha.")
         }

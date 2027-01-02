@@ -52,8 +52,15 @@ extension View {
     }
 
     /// Vidrio oscuro para lo que va encima de la cámara: se lee también con sol.
-    func darkGlass(_ shape: some Shape, interactive: Bool = false) -> some View {
-        glassEffect(.regular.tint(.black.opacity(0.45)).interactive(interactive), in: shape)
+    /// El filo es gris fijo; el vidrio del sistema toma los colores de la escena y parece neón.
+    func darkGlass(_ shape: some InsettableShape) -> some View {
+        background {
+            ZStack {
+                shape.fill(.ultraThinMaterial)
+                shape.fill(.black.opacity(0.38))
+                shape.strokeBorder(.white.opacity(0.11))
+            }
+        }
     }
 }
 
@@ -100,7 +107,13 @@ struct TabbedPanel<Tab: View, Actions: View>: View {
     @ViewBuilder private var panel: some View {
         let row = HStack(alignment: .top, spacing: 0) { actions }.padding(.horizontal, 6).padding(.top, 14).padding(.bottom, 12)
         if isOverVideo {
-            row.darkGlass(.rect(cornerRadius: 26))
+            row
+                // La luz de la pestaña entra también al panel.
+                .background {
+                    RoundedRectangle(cornerRadius: 26, style: .continuous).fill(.litFill).opacity(isLit ? 0.34 : 0)
+                        .animation(.smooth(duration: 0.6), value: isLit)
+                }
+                .glassEffect(.regular.tint(.black.opacity(0.5)), in: .rect(cornerRadius: 26))
         } else {
             row.background {
                 RoundedRectangle(cornerRadius: 26, style: .continuous).fill(LinearGradient(colors: [

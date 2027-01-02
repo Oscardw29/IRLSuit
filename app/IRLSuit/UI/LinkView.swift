@@ -20,7 +20,7 @@ struct LinkView: View {
             .background { AppBackground() }
             .navigationTitle("Conectar con OBS")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button(role: .close) { dismiss() } }
+            .toolbar { Button(role: .close) { dismiss() }.tint(.white) }
         }
     }
 

@@ -23,6 +23,11 @@ shot 8-selector-horizontal selector YES
 shot 9-ajustes ajustes NO
 shot 10-ajustes-camara ajustes-camara NO
 shot 11-enlace enlace NO
+shot 14-todas todas NO
+shot 15-ajustes-audio ajustes-audio NO
+shot 16-ajustes-obs ajustes-obs NO
+shot 17-cambio cambio NO
+for n in 18 19 20; do xcrun simctl io "$SIMULATOR" screenshot "capturas/$n-cambio.png" >/dev/null; done
 xcrun simctl ui "$SIMULATOR" content_size accessibility-large
 shot 12-inicio-texto-grande inicio NO
 shot 13-aire-texto-grande aire NO

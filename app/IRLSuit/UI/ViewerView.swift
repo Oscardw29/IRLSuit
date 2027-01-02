@@ -33,7 +33,7 @@ struct ViewerView: View {
         .task {
             await broadcast.open()
             await broadcast.startIfAsked()
-            Demo.pretendLive(broadcast.engine)
+            await Demo.pretend(broadcast)
         }
         .onDisappear { Task { await broadcast.close() } }
         .onChange(of: scenePhase) { _, phase in broadcast.sceneChanged(isActive: phase != .background) }
@@ -113,8 +113,8 @@ struct ViewerView: View {
 
     private func round(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
         Button(title, systemImage: symbol, action: action)
-            .labelStyle(.iconOnly).font(.headline).foregroundStyle(.white)
-            .frame(width: 44, height: 44).darkGlass(.circle, interactive: true)
+            .buttonStyle(PressableStyle()).labelStyle(.iconOnly).font(.headline).foregroundStyle(.white)
+            .frame(width: 44, height: 44).darkGlass(.circle).contentShape(.circle)
     }
 
     private var warnings: [String] {
@@ -163,9 +163,10 @@ private struct StatusPill: View {
             }
             .padding(.horizontal, 17).padding(.vertical, 11).frame(minHeight: 44)
         }
+        .buttonStyle(PressableStyle())
         .foregroundStyle(.white)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .darkGlass(.rect(cornerRadius: 22), interactive: true)
+        .darkGlass(.rect(cornerRadius: 22))
         .accessibilityHint(isExpanded ? "Oculta los datos de la conexión" : "Muestra los datos de la conexión")
     }
 

@@ -14,11 +14,19 @@ enum Demo {
         switch screen {
         case "ajustes-camara": .camera
         case "ajustes-audio": .audio
+        case "ajustes-obs": .obs
         default: nil
         }
     }
 
-    static func pretendLive(_ engine: StreamEngine) { if screen == "aire" { engine.pretendLive() } }
+    static func pretend(_ broadcast: Broadcast) async {
+        if screen == "aire" { broadcast.engine.pretendLive() }
+        // Cambia de cámara sin parar, para fotografiar el desenfoque.
+        while screen == "cambio", !Task.isCancelled {
+            await broadcast.swapCamera()
+            try? await Task.sleep(for: .milliseconds(300))
+        }
+    }
 
     static func open(_ home: HomeView) async {
         guard let screen else { return }
@@ -42,6 +50,7 @@ enum Demo {
         switch screen {
         case "inicio": break
         case "enlace": home.showLink(first)
+        case "todas": home.showAll()
         default: home.open(first)
         }
     }
@@ -49,7 +58,7 @@ enum Demo {
     static let showsSettings = false
     static let showsCameras = false
     static let settingsPage: SettingsView.Page? = nil
-    static func pretendLive(_ engine: StreamEngine) {}
+    static func pretend(_ broadcast: Broadcast) async {}
     static func open(_ home: HomeView) async {}
     #endif
 }

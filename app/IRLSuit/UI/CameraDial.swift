@@ -44,8 +44,8 @@ struct CameraDial: View {
                 Text("Elige tu\ncámara").font(.largeTitle.bold()).tracking(-0.6)
                 Spacer()
                 Button("Cerrar", systemImage: "xmark", action: close)
-                    .labelStyle(.iconOnly).font(.headline).foregroundStyle(.white)
-                    .frame(width: 44, height: 44).darkGlass(.circle, interactive: true)
+                    .buttonStyle(PressableStyle()).labelStyle(.iconOnly).font(.headline).foregroundStyle(.white)
+                    .frame(width: 44, height: 44).darkGlass(.circle).contentShape(.circle)
             }
             Text("Desliza para girar").font(.subheadline).foregroundStyle(.secondary)
             Spacer()

@@ -23,11 +23,6 @@ struct HomeView: View {
             .navigationTitle("IRLSuit")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if let latest = library.sessions.first {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button("Enlace para OBS", systemImage: "link") { linked = latest }.tint(.white)
-                    }
-                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Nueva sesión", systemImage: "plus") { create() }.tint(.white)
                 }
@@ -198,6 +193,8 @@ struct HomeView: View {
         broadcast = Broadcast(session: session, startsLive: startsLive) { [library] in library.save($0) }
     }
 
+    func showAll() { showsAll = true }
+
     func showLink(_ session: Session) { linked = session }
 
     private func cleaned(_ text: String, or fallback: String) -> String {
@@ -225,6 +222,7 @@ private struct SessionRow: View {
                 Text(session.lastDuration.map { AirTime($0).text } ?? "Nueva").font(.body).monospacedDigit()
                 Text(session.video.label).font(.footnote).foregroundStyle(.secondary)
             }
+            .multilineTextAlignment(.trailing)
         }
         .padding(.vertical, 6)
         .contentShape(.rect)
