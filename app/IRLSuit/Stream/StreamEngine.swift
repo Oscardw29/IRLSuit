@@ -139,7 +139,8 @@ final class StreamEngine {
         needsRestart = false
         // El SDK se rinde tras unos intentos, o si otro teléfono usa el mismo enlace: se empieza de cero.
         for type in [VDOEventType.reconnectFailed, .alert] {
-            vdo.on(type) { [weak self, weak vdo] _ in
+            vdo.on(type) { [weak self, weak vdo] event in
+                guard event.message != "connection approved" else { return }
                 Task { @MainActor in if let vdo, self?.vdo === vdo { self?.needsRestart = true } }
             }
         }
