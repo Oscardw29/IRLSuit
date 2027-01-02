@@ -8,6 +8,7 @@ struct CameraDescriptor: Identifiable, Hashable, Sendable {
 
 /// Lo que una cámara permite ajustar a mano; `nil` si no lo admite.
 struct CameraLimits: Equatable, Sendable {
+    var naturalZoom = 1.0
     var zoom: ClosedRange<Double> = 1...1
     var iso: ClosedRange<Double>?
     var exposure: ClosedRange<Double>?

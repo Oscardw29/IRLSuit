@@ -6,13 +6,22 @@ final class SoundAndMessagesTests: XCTestCase {
     func testACallWarnsAndTheMicrophoneComesBackAlone() {
         var policy = MicrophonePolicy()
         XCTAssertEqual(policy.handle(.activated), .none)
-        XCTAssertEqual(policy.handle(.interrupted), .none)
+        XCTAssertEqual(policy.handle(.interrupted), .retryLater) // iOS no garantiza avisar del final
         XCTAssertEqual(policy.status, .busy)
         XCTAssertEqual(policy.handle(.resumed), .activate)
         XCTAssertEqual(policy.handle(.failed), .retryLater) // la llamada aún no soltó el micrófono
         XCTAssertEqual(policy.status, .busy)
         XCTAssertEqual(policy.handle(.activated), .none)
         XCTAssertEqual(policy.status, .working)
+    }
+
+    func testRepeatsTheLastFrameOnlyBriefly() {
+        // Cambio de cámara: se repite para que OBS no lo tome por un corte.
+        XCTAssertTrue(FrameRepeat.isNeeded(now: 10.3, lastCamera: 10, lastSent: 10))
+        XCTAssertFalse(FrameRepeat.isNeeded(now: 10.1, lastCamera: 10, lastSent: 10))
+        XCTAssertFalse(FrameRepeat.isNeeded(now: 11, lastCamera: 10, lastSent: 10.9))
+        // Cámara muerta: deja de repetir y OBS la desvanece en vez de mostrar una foto fija.
+        XCTAssertFalse(FrameRepeat.isNeeded(now: 13.1, lastCamera: 10, lastSent: 12.8))
     }
 
     func testLosingTheChosenInputFallsBackToTheIPhone() {

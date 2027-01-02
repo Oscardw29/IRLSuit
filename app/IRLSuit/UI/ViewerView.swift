@@ -41,10 +41,10 @@ struct ViewerView: View {
     private var controls: some View {
         VStack(spacing: 12) {
             HStack(alignment: .top) {
-                Button("Cerrar sesión", systemImage: "chevron.left") {
+                Button("Volver a sesiones", systemImage: "chevron.left") {
                     if broadcast.engine.isRunning { confirmsExit = true } else { dismiss() }
                 }
-                .labelStyle(.iconOnly).font(.headline).frame(width: 44, height: 44).glassEffect(.regular.interactive(), in: .circle)
+                .labelStyle(.iconOnly).font(.headline).foregroundStyle(.white).frame(width: 44, height: 44).glassEffect(.regular.interactive(), in: .circle)
                 Spacer()
                 StatusPill(broadcast: broadcast, isExpanded: $showsDetails)
             }
@@ -70,6 +70,7 @@ struct ViewerView: View {
             case .off, .working: break
             }
         }
+        if broadcast.isCameraInterrupted { texts.append("iOS pausó la cámara. Vuelve sola en cuanto la libere") }
         if let notice = broadcast.notice { texts.append(notice) }
         return texts
     }
@@ -95,7 +96,7 @@ private struct StatusPill: View {
                 HStack(spacing: 8) {
                     Circle().fill(color).frame(width: 9, height: 9)
                     title.font(.subheadline.weight(.semibold)).monospacedDigit()
-                    if let health, isLive { Image(systemName: bars(health)).font(.footnote).accessibilityLabel(quality(health)) }
+                    if let health, isLive, broadcast.isCameraOn { Image(systemName: bars(health)).font(.footnote).accessibilityLabel(quality(health)) }
                 }
                 if isExpanded, let health {
                     Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 4) {

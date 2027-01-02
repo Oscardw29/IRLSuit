@@ -12,6 +12,8 @@ public struct Session: Identifiable, Equatable, Sendable, Codable {
     public var audio = AudioSettings()
     /// Conserva la relación de aspecto aunque se gire el teléfono.
     public var lockAspect = false
+    /// Forma que se conserva cuando `lockAspect` está activo.
+    public var lockedPortrait = false
     public var fadeMilliseconds = 500
     public var lastUsed = Date(timeIntervalSince1970: 0)
 
@@ -27,6 +29,7 @@ public struct Session: Identifiable, Equatable, Sendable, Codable {
         cameraSettings = try c.value(.cameraSettings, or: cameraSettings)
         audio = try c.value(.audio, or: audio)
         lockAspect = try c.value(.lockAspect, or: lockAspect)
+        lockedPortrait = try c.value(.lockedPortrait, or: lockedPortrait)
         fadeMilliseconds = try c.value(.fadeMilliseconds, or: fadeMilliseconds)
         lastUsed = try c.value(.lastUsed, or: lastUsed)
     }
@@ -85,7 +88,8 @@ public struct CameraPair: Equatable, Sendable, Codable {
 
 /// Ajustes manuales de una cámara. `nil` significa automático.
 public struct CameraSettings: Equatable, Sendable, Codable {
-    public var zoom: Double
+    /// Aumento que ve el usuario; `nil` es el natural del lente.
+    public var zoom: Double?
     public var iso: Double?
     /// Tiempo de exposición en segundos.
     public var exposure: Double?
@@ -94,7 +98,7 @@ public struct CameraSettings: Equatable, Sendable, Codable {
     /// Temperatura de color en kelvin.
     public var whiteBalance: Double?
 
-    public init(zoom: Double = 1, iso: Double? = nil, exposure: Double? = nil, focus: Double? = nil, whiteBalance: Double? = nil) {
+    public init(zoom: Double? = nil, iso: Double? = nil, exposure: Double? = nil, focus: Double? = nil, whiteBalance: Double? = nil) {
         self.zoom = zoom
         self.iso = iso
         self.exposure = exposure

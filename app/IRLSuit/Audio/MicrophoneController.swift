@@ -32,14 +32,18 @@ final class MicrophoneController {
         isRunning = true
         policy = MicrophonePolicy()
         self.settings = settings
-        device.apply(gainDB: softwareGain, gateDB: settings.gateDB)
+        applyGain()
         observe()
         guard await AVAudioApplication.requestRecordPermission() else { return handle(.denied) }
         guard isRunning else { return }
         activate()
         metering = Task { [weak self] in
+            var stuck = 0
             while !Task.isCancelled, let self {
                 self.level = self.device.level
+                // Vigila que el micrófono siga entregando sonido de verdad.
+                stuck = self.device.isStuck && self.status != .busy ? stuck + 1 : 0
+                if stuck > 10 { stuck = 0; self.handle(.failed) }
                 try? await Task.sleep(for: .milliseconds(100))
             }
         }
@@ -60,7 +64,6 @@ final class MicrophoneController {
         let old = self.settings
         self.settings = settings
         applyGain()
-        device.apply(gainDB: softwareGain, gateDB: settings.gateDB)
         // Cambiar de entrada, frecuencia o búfer exige volver a abrir el micrófono.
         if isRunning, settings.inputID != old.inputID || settings.sampleRate != old.sampleRate || settings.latency != old.latency {
             policy = MicrophonePolicy()
@@ -112,7 +115,6 @@ final class MicrophoneController {
             let ports = audio.availableInputs ?? []
             let chosen = ports.first { $0.uid == settings.inputID } ?? preferred(in: ports)
             try audio.setPreferredInput(chosen)
-            applyGain()
             device.restart()
             refreshInputs()
             handle(.activated)
@@ -126,12 +128,12 @@ final class MicrophoneController {
         ports.first { $0.portType == .usbAudio } ?? ports.first { $0.portType == .headsetMic } ?? ports.first { $0.portType == .builtInMic }
     }
 
-    private var softwareGain: Double { audio.isInputGainSettable ? 0 : settings.gainDB }
+    /// Siempre por software: así el mismo ajuste suena igual con cualquier micrófono.
+    private func applyGain() { device.apply(gainDB: settings.gainDB, gateDB: settings.gateDB) }
 
-    private func applyGain() {
-        guard audio.isInputGainSettable else { return }
-        // iOS mide la ganancia de 0 a 1; 0 dB del ajuste es la mitad.
-        try? audio.setInputGain(Float(min(max((settings.gainDB + 20) / 40, 0), 1)))
+    /// Al volver a la app, comprueba que una llamada no dejó el micrófono cerrado.
+    func sceneBecameActive() {
+        if isRunning, status == .busy || device.isStuck { activate() }
     }
 
     private func name(of port: AVAudioSessionPortDescription) -> String {
@@ -163,8 +165,9 @@ final class MicrophoneController {
                     guard let self else { return }
                     self.refreshInputs()
                     if let lost { self.handle(.inputLost(name: lost)) }
-                    // El micrófono elegido volvió a conectarse: se recupera solo.
-                    if isNew, self.isRunning, self.inputs.contains(where: { $0.id == self.settings.inputID }) {
+                    // Volvió el elegido, o en automático se conectó uno nuevo: se usa solo.
+                    let wanted = self.settings.inputID
+                    if isNew, self.isRunning, wanted == nil || self.inputs.contains(where: { $0.id == wanted }) {
                         self.policy = MicrophonePolicy()
                         self.activate()
                     }

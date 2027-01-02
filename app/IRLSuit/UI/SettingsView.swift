@@ -58,7 +58,10 @@ struct SettingsView: View {
             picker("Cámara A", $broadcast.session.cameras.a)
             picker("Cámara B", $broadcast.session.cameras.b)
             let limits = broadcast.limits
-            SliderRow(title: "Zoom", value: $broadcast.cameraSettings.zoom, range: limits.zoom) { "\($0.formatted(.number.precision(.fractionLength(1))))×" }
+            SliderRow(title: "Zoom", value: Binding(
+                get: { min(max(broadcast.cameraSettings.zoom ?? limits.naturalZoom, limits.zoom.lowerBound), limits.zoom.upperBound) },
+                set: { broadcast.cameraSettings.zoom = $0 }
+            ), range: limits.zoom) { "\($0.formatted(.number.precision(.fractionLength(1))))×" }
             AutoRow(title: "ISO", value: $broadcast.cameraSettings.iso, range: limits.iso, initial: 200) { "\(Int($0))" }
             AutoRow(title: "Exposición", value: $broadcast.cameraSettings.exposure, range: limits.exposure, initial: 1.0 / 60) { "1/\(Int((1 / $0).rounded())) s" }
             AutoRow(title: "Enfoque", value: $broadcast.cameraSettings.focus, range: limits.hasFocus ? 0...1 : nil, initial: 0.8) {
@@ -68,7 +71,7 @@ struct SettingsView: View {
         } header: {
             Text("Cámara")
         } footer: {
-            Text("El botón de intercambiar alterna entre la A y la B. El resto se guarda para «\(CameraCatalog.all.first { $0.id == broadcast.cameraID }?.name ?? "esta cámara")».")
+            Text("El botón de intercambiar alterna entre la A y la B. El resto se guarda para «\(CameraCatalog.all.first { $0.id == broadcast.cameraID }?.name ?? "esta cámara")». Si fijas la ISO o la exposición, la otra deja de ajustarse sola.")
         }
     }
 
@@ -88,13 +91,12 @@ struct SettingsView: View {
             }
             if broadcast.engine.isRunning {
                 LabeledContent("En uso", value: broadcast.microphone.currentInput)
-                ProgressView(value: Double(broadcast.microphone.level)) { Text("Nivel") }
+                LevelMeter(microphone: broadcast.microphone)
             }
             SliderRow(title: "Ganancia", value: $broadcast.session.audio.gainDB, range: -20...20) {
                 "\($0 > 0.5 ? "+" : "")\(Int($0.rounded())) dB"
             }
             Toggle("Cancelar ruido", isOn: $broadcast.session.audio.noiseSuppression)
-            Toggle("Cancelar eco", isOn: $broadcast.session.audio.echoCancellation)
             Toggle("Puerta de ruido", isOn: Binding(
                 get: { broadcast.session.audio.gateDB != nil },
                 set: { broadcast.session.audio.gateDB = $0 ? -45 : nil }
@@ -150,6 +152,12 @@ struct SettingsView: View {
             Text(broadcast.engine.isRunning ? "Para cambiar el enlace, detén la transmisión." : "Si cambias el fade, vuelve a pegar el enlace en OBS.")
         }
     }
+}
+
+/// Aparte, para que el medidor no redibuje todo el formulario diez veces por segundo.
+private struct LevelMeter: View {
+    let microphone: MicrophoneController
+    var body: some View { ProgressView(value: Double(microphone.level)) { Text("Nivel") } }
 }
 
 private struct SliderRow: View {

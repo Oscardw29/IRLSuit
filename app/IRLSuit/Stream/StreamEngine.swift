@@ -31,12 +31,14 @@ final class StreamEngine {
                                         decoderFactory: RTCDefaultVideoDecoderFactory(), audioDevice: microphone)
     }()
     @ObservationIgnored private var run: Task<Void, Never>?
+    @ObservationIgnored private var repeater: Task<Void, Never>?
     @ObservationIgnored private var vdo: VDONinja?
     @ObservationIgnored private var audioTrack: RTCAudioTrack?
     @ObservationIgnored private var video = VideoSettings()
     @ObservationIgnored private var audio = AudioSettings()
     @ObservationIgnored private var isVideoOn = true
     @ObservationIgnored private var liveSince: Date?
+    @ObservationIgnored private var needsRestart = false
     /// Última respuesta de cada página de OBS conectada.
     @ObservationIgnored private var peers: [String: Date] = [:]
 
@@ -51,6 +53,12 @@ final class StreamEngine {
         self.audio = audio
         liveSince = nil
         state = .connecting
+        repeater = Task { [sink] in
+            while !Task.isCancelled {
+                sink.repeatLastIfStalled()
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+        }
         run = Task { [weak self] in
             var delay = 1.0
             while !Task.isCancelled {
@@ -75,6 +83,8 @@ final class StreamEngine {
         // Da tiempo a que salga la despedida: OBS empieza el fade al instante.
         try? await Task.sleep(for: .milliseconds(200))
         run.cancel()
+        repeater?.cancel()
+        await run.value
         self.run = nil
         await close()
         health = nil
@@ -101,7 +111,7 @@ final class StreamEngine {
         let old = self.audio
         self.audio = audio
         send(.buffer(milliseconds: audio.latency.bufferMilliseconds))
-        guard let vdo, audio.noiseSuppression != old.noiseSuppression || audio.echoCancellation != old.echoCancellation else { return }
+        guard let vdo, audio.noiseSuppression != old.noiseSuppression else { return }
         vdo.replaceTrack(makeAudioTrack(vdo.factory))
     }
 
@@ -109,7 +119,7 @@ final class StreamEngine {
 
     private func makeAudioTrack(_ factory: RTCPeerConnectionFactory) -> RTCAudioTrack {
         let constraints = RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: [
-            "googEchoCancellation": audio.echoCancellation ? "true" : "false",
+            "googEchoCancellation": "false", // la app no reproduce sonido: no hay eco que cancelar
             "googNoiseSuppression": audio.noiseSuppression ? "true" : "false",
             "googAutoGainControl": "false", // la ganancia la decide el usuario
             "googHighpassFilter": audio.noiseSuppression ? "true" : "false",
@@ -126,6 +136,18 @@ final class StreamEngine {
         let vdo = VDONinja(options: options, factory: factory)
         self.vdo = vdo
         peers = [:]
+        needsRestart = false
+        // El SDK se rinde tras unos intentos, o si otro teléfono usa el mismo enlace: se empieza de cero.
+        for type in [VDOEventType.reconnectFailed, .alert] {
+            vdo.on(type) { [weak self, weak vdo] _ in
+                Task { @MainActor in if let vdo, self?.vdo === vdo { self?.needsRestart = true } }
+            }
+        }
+        // Una conexión nueva de la misma página necesita otra vez la calidad y la espera.
+        vdo.on(.dataChannelOpen) { [weak self] event in
+            guard let peer = event.uuid else { return }
+            Task { @MainActor in self?.peers[peer] = nil }
+        }
         vdo.on(.dataReceived) { [weak self] event in
             guard let peer = event.uuid, let message = event.data as? [String: Any], message["type"] as? String == "pong" else { return }
             let sent = (message["t"] as? NSNumber)?.doubleValue ?? 0
@@ -153,9 +175,9 @@ final class StreamEngine {
     /// Vigila la conexión. Vuelve cuando hay que empezar de nuevo.
     private func watch() async {
         let startedAt = Date.now
+        var offline = 0
         while !Task.isCancelled {
             send(.ping(t: (Date.now.timeIntervalSince1970 * 1000).rounded()))
-            sink.repeatLastIfStalled()
             let newest = peers.values.max()
             let silence = Date.now.timeIntervalSince(newest ?? startedAt)
             if newest != nil, silence < 6 {
@@ -168,7 +190,9 @@ final class StreamEngine {
                 state = .waitingForOBS
             }
             // El SDK intenta recuperarse solo; si no lo logra, se empieza de cero.
-            if newest != nil, silence > 25 { return }
+            if needsRestart || (newest != nil && silence > 25) { return }
+            offline = vdo?.connected == true ? 0 : offline + 1
+            if offline > 40, silence > 6 { return }
             try? await Task.sleep(for: .milliseconds(newest == nil ? 500 : 1000))
         }
     }

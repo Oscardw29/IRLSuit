@@ -29,6 +29,7 @@ final class FrameRenderer {
             .transformed(by: CGAffineTransform(translationX: -rect.minX, y: -rect.minY))
             .transformed(by: CGAffineTransform(scaleX: scale, y: CGFloat(crop.output.height) / CGFloat(source.height)))
         guard let output = makeBuffer(crop.output) else { return nil }
+        CVBufferPropagateAttachments(input, output) // conserva el espacio de color
         context.render(image, to: output)
         return output
     }

@@ -4,6 +4,7 @@ export class Fader {
   #lastFrame = null;
   #cameraOn = true;
   #ended = false;
+  #connected = false;
 
   constructor({ stallMs = 1500 } = {}) { this.#stallMs = stallMs; }
 
@@ -12,9 +13,13 @@ export class Fader {
     this.#lastFrame = null;
     this.#cameraOn = true;
     this.#ended = false;
+    this.#connected = true;
   }
 
-  disconnected() { this.#lastFrame = null; }
+  disconnected() {
+    this.#lastFrame = null;
+    this.#connected = false;
+  }
 
   frame(now) { if (this.#cameraOn && !this.#ended) this.#lastFrame = now; }
 
@@ -24,6 +29,9 @@ export class Fader {
     if (message.type === 'video') this.#cameraOn = message.on === true;
     if (this.#ended || !this.#cameraOn) this.#lastFrame = null;
   }
+
+  /** El sonido sigue a la imagen, salvo que la cámara se apague a propósito. */
+  audible(now) { return this.tick(now) || (this.#connected && !this.#ended && !this.#cameraOn); }
 
   tick(now) { return this.#lastFrame !== null && now - this.#lastFrame <= this.#stallMs; }
 }

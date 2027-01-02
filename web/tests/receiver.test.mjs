@@ -148,6 +148,41 @@ test('aplica la espera que pide el teléfono, sin pasar de 4 segundos', () => {
   assert.equal(receivers[0].jitterBufferTarget, 4000);
 });
 
+test('apagar la cámara no calla el sonido; cortar o detener, sí', () => {
+  const s = setup();
+  s.phoneSends('tel');
+  s.run(1000);
+  s.emit('dataReceived', { uuid: 'tel', data: { v: 1, type: 'video', on: false } });
+  s.run(3000, { frames: false });
+  assert.equal(s.opacity(), 0);
+  assert.equal(s.video.volume, 1);
+  s.emit('dataReceived', { uuid: 'tel', data: { v: 1, type: 'bye' } });
+  s.run(1000, { frames: false });
+  assert.equal(s.video.volume, 0);
+});
+
+test('si el teléfono cambia de red antes de que la imagen se congele, la pide igual', () => {
+  const s = setup();
+  s.receiver.view();
+  s.phoneSends('tel');
+  s.run(1000);
+  s.run(1500, { frames: false });
+  s.emit('videoaddedtoroom', { streamID: STREAM });
+  assert.equal(s.vdo.views, 1);
+  s.run(3000, { frames: false });
+  assert.equal(s.vdo.views, 2);
+});
+
+test('si la imagen sigue llegando tras ese aviso, no la pide otra vez', () => {
+  const s = setup();
+  s.receiver.view();
+  s.phoneSends('tel');
+  s.run(1000);
+  s.emit('videoaddedtoroom', { streamID: STREAM });
+  s.run(5000);
+  assert.equal(s.vdo.views, 1);
+});
+
 test('solo obedece al teléfono que está al aire', () => {
   const s = setup();
   s.phoneSends('tel');

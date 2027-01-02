@@ -15,12 +15,10 @@ public struct MicrophonePolicy: Equatable, Sendable {
         case .activated:
             if case .replaced = status {} else { status = .working }
             return .none
-        case .interrupted:
-            status = .busy
-            return .none
         case .resumed:
             return .activate
-        case .failed:
+        case .interrupted, .failed:
+            // iOS no siempre avisa de que terminó la llamada: se insiste hasta recuperarlo.
             status = .busy
             return .retryLater
         case .denied:

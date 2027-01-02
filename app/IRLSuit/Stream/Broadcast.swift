@@ -12,11 +12,14 @@ final class Broadcast {
     private(set) var limits = CameraLimits()
     private(set) var notice: String?
     private(set) var isCameraOn = true
+    /// iOS quitó la cámara: otra app la usa o el iPhone está muy caliente.
+    private(set) var isCameraInterrupted = false
     let engine: StreamEngine
     let microphone = MicrophoneController()
     let sink = FrameSink()
 
     @ObservationIgnored private let capture = CameraCapture()
+    @ObservationIgnored private let missingNotice: String?
     @ObservationIgnored private let save: (Session) -> Void
 
     init(session: Session, save: @escaping (Session) -> Void) {
@@ -24,6 +27,8 @@ final class Broadcast {
         let initial = CameraCatalog.defaultPair
         let known = Set(CameraCatalog.all.map(\.id))
         // Una cámara guardada puede no existir en este iPhone.
+        let isMissing = [session.cameras.a, session.cameras.b].compactMap { $0 }.contains { !known.contains($0) }
+        missingNotice = isMissing ? "Una cámara guardada no está en este iPhone. Uso la más parecida." : nil
         if session.cameras.a.map(known.contains) != true { session.cameras.a = initial.a }
         if session.cameras.b.map(known.contains) != true { session.cameras.b = initial.b }
         session.lastUsed = .now
@@ -33,6 +38,9 @@ final class Broadcast {
         engine = StreamEngine(sink: sink, microphone: microphone.device)
         capture.onFrame = { [sink] buffer, time in sink.push(buffer, time: time) }
         save(session)
+        capture.onInterruption = { [weak self] interrupted in
+            Task { @MainActor in self?.isCameraInterrupted = interrupted }
+        }
     }
 
     var link: SessionLink { SessionLink(ids: session.link, key: KeychainStore.key(for: session.id)) }
@@ -42,7 +50,7 @@ final class Broadcast {
     }
 
     func open() async {
-        if session.lockAspect { capture.lock(aspect: .landscape) }
+        if session.lockAspect { capture.lock(aspect: session.lockedPortrait ? .portrait : .landscape) }
         await select(cameraID)
     }
 
@@ -87,7 +95,7 @@ final class Broadcast {
             let result = try await capture.select(cameraID: id, video: session.video, settings: cameraSettings, locked: session.lockAspect)
             guard cameraID == id else { return }
             limits = result.limits
-            notice = result.notice
+            notice = result.notice ?? missingNotice
         } catch {
             notice = error.localizedDescription
         }
@@ -95,6 +103,7 @@ final class Broadcast {
 
     /// iOS apaga la cámara en segundo plano: OBS debe verla irse, no congelarse.
     func sceneChanged(isActive: Bool) {
+        if isActive { microphone.sceneBecameActive() }
         guard engine.isRunning, isCameraOn else { return }
         engine.setVideo(on: isActive)
     }
@@ -119,7 +128,13 @@ final class Broadcast {
         guard reopen else { return }
         Task {
             if session.lockAspect != old.lockAspect {
-                capture.lock(aspect: session.lockAspect ? await capture.currentAspect() : nil)
+                if session.lockAspect {
+                    let aspect = await capture.currentAspect()
+                    session.lockedPortrait = aspect == .portrait
+                    capture.lock(aspect: aspect)
+                } else {
+                    capture.lock(aspect: nil)
+                }
             }
             await select(cameraID)
         }

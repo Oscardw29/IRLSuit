@@ -12,6 +12,7 @@ final class MicrophoneDevice: NSObject, RTCAudioDevice, @unchecked Sendable {
     private var gain: Float = 1
     private var gateDB: Double?
     private var gate: NoiseGate?
+    private var activeGateDB: Double?
     private var samples: [Float] = []
     private var pcm: [Int16] = []
     private var measured: Float = 0
@@ -22,7 +23,6 @@ final class MicrophoneDevice: NSObject, RTCAudioDevice, @unchecked Sendable {
     func apply(gainDB: Double, gateDB: Double?) {
         lock.withLock {
             gain = Float(pow(10, gainDB / 20))
-            if gateDB != self.gateDB { gate = nil }
             self.gateDB = gateDB
         }
     }
@@ -37,7 +37,17 @@ final class MicrophoneDevice: NSObject, RTCAudioDevice, @unchecked Sendable {
         }
     }
 
-    var isCapturing: Bool { engine?.isRunning == true }
+    /// WebRTC quiere sonido, pero el micrófono no está entregando.
+    var isStuck: Bool { wantsRecording && engine?.isRunning != true }
+
+    override init() {
+        super.init()
+        // iOS detiene el motor al conectar audífonos o un micrófono con otra frecuencia.
+        NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: nil) { [weak self] note in
+            guard let self, let changed = note.object as? AVAudioEngine, changed === self.engine else { return }
+            self.restart()
+        }
+    }
 
     // MARK: - Captura
 
@@ -69,6 +79,7 @@ final class MicrophoneDevice: NSObject, RTCAudioDevice, @unchecked Sendable {
     /// Corre en el hilo de audio, unas cien veces por segundo.
     private func process(time: UnsafePointer<AudioTimeStamp>, frames: Int, buffers: UnsafePointer<AudioBufferList>, sampleRate: Double) -> OSStatus {
         let channels = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: buffers))
+        let (delegate, gain, gateDB) = lock.withLock { (self.delegate, self.gain, self.gateDB) }
         guard frames > 0, !channels.isEmpty, let delegate else { return noErr }
         if samples.count != frames {
             samples = [Float](repeating: 0, count: frames)
@@ -81,12 +92,13 @@ final class MicrophoneDevice: NSObject, RTCAudioDevice, @unchecked Sendable {
             guard let data = channel.mData?.assumingMemoryBound(to: Float.self) else { continue }
             for i in 0..<frames { samples[i] += data[i] * scale }
         }
-        let gain = lock.withLock {
-            if let gateDB, gate == nil { gate = NoiseGate(thresholdDB: gateDB, sampleRate: sampleRate) }
-            return self.gain
-        }
         for i in 0..<frames { samples[i] *= gain }
-        if gateDB != nil { gate?.process(&samples) }
+        // La puerta solo se toca en este hilo.
+        if gateDB != activeGateDB {
+            activeGateDB = gateDB
+            gate = gateDB.map { NoiseGate(thresholdDB: $0, sampleRate: sampleRate) }
+        }
+        gate?.process(&samples)
         var peak: Float = 0
         for i in 0..<frames {
             let value = min(max(samples[i], -1), 1)
@@ -117,8 +129,8 @@ final class MicrophoneDevice: NSObject, RTCAudioDevice, @unchecked Sendable {
     var outputLatency: TimeInterval { session.outputLatency }
 
     var isInitialized: Bool { delegate != nil }
-    func initialize(with delegate: RTCAudioDeviceDelegate) -> Bool { self.delegate = delegate; return true }
-    func terminateDevice() -> Bool { wantsRecording = false; stopEngine(); delegate = nil; return true }
+    func initialize(with delegate: RTCAudioDeviceDelegate) -> Bool { lock.withLock { self.delegate = delegate }; return true }
+    func terminateDevice() -> Bool { wantsRecording = false; stopEngine(); lock.withLock { delegate = nil }; return true }
 
     private(set) var isPlayoutInitialized = false
     private(set) var isPlaying = false

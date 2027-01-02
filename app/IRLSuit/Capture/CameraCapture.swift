@@ -12,18 +12,28 @@ final class CameraCapture: NSObject, @unchecked Sendable {
     }
 
     enum Failure: LocalizedError {
-        case unavailable
-        var errorDescription: String? { "Esta cámara no está disponible. Elige otra." }
+        case unavailable, denied
+        var errorDescription: String? {
+            switch self {
+            case .unavailable: "Esta cámara no está disponible. Elige otra."
+            case .denied: "Sin permiso de cámara. Actívalo en Ajustes del iPhone"
+            }
+        }
     }
 
     /// Se llama en la cola de la cámara con cada fotograma listo.
     var onFrame: (@Sendable (CVPixelBuffer, CMTime) -> Void)?
+
+    /// Avisa de que iOS quitó la cámara (`true`) o la devolvió (`false`).
+    var onInterruption: (@Sendable (Bool) -> Void)?
 
     private let queue = DispatchQueue(label: "com.irlsuit.camera", qos: .userInteractive)
     private let session = AVCaptureSession()
     private let output = AVCaptureVideoDataOutput()
     private let renderer = FrameRenderer()
     private var device: AVCaptureDevice?
+    private var wantsRunning = false
+    private var fps = 30
     private var shortSide = 1080
     private var rotation = 0
     private var lockedAspect: Aspect?
@@ -41,11 +51,31 @@ final class CameraCapture: NSObject, @unchecked Sendable {
         // El audio lo maneja WebRTC; que la cámara no lo toque.
         session.automaticallyConfiguresApplicationAudioSession = false
         session.usesApplicationAudioSession = true
+        observe()
     }
+
+    private func observe() {
+        let center = NotificationCenter.default
+        center.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: session, queue: nil) { [weak self] _ in
+            self?.queue.asyncAfter(deadline: .now() + 0.5) { self?.resume() }
+        }
+        center.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: session, queue: nil) { [weak self] _ in
+            self?.onInterruption?(true)
+        }
+        center.addObserver(forName: AVCaptureSession.interruptionEndedNotification, object: session, queue: nil) { [weak self] _ in
+            self?.onInterruption?(false)
+            self?.queue.async { self?.resume() }
+        }
+    }
+
+    private func resume() { if wantsRunning, !session.isRunning { session.startRunning() } }
 
     /// Cambia de cámara o de calidad sin dejar de transmitir.
     func select(cameraID: String, video: VideoSettings, settings: CameraSettings, locked: Bool) async throws -> Result {
-        try await onQueue { [self] in
+        #if !targetEnvironment(simulator)
+        guard await AVCaptureDevice.requestAccess(for: .video) else { throw Failure.denied }
+        #endif
+        return try await onQueue { [self] in
             shortSide = video.resolution.shortSide
             #if targetEnvironment(simulator)
             synthetic = synthetic ?? SyntheticCamera(queue: queue) { [weak self] in self?.deliver($0, rotation: $1, time: $2) }
@@ -53,33 +83,40 @@ final class CameraCapture: NSObject, @unchecked Sendable {
             #else
             guard let device = AVCaptureDevice(uniqueID: cameraID) else { throw Failure.unavailable }
             let input = try AVCaptureDeviceInput(device: device)
+            let previous = session.inputs
             session.beginConfiguration()
             session.sessionPreset = .inputPriority
-            session.inputs.forEach(session.removeInput)
-            guard session.canAddInput(input) else { session.commitConfiguration(); throw Failure.unavailable }
+            previous.forEach(session.removeInput)
+            guard session.canAddInput(input) else {
+                previous.forEach(session.addInput) // mejor la cámara anterior que ninguna
+                session.commitConfiguration()
+                throw Failure.unavailable
+            }
             session.addInput(input)
             if session.outputs.isEmpty, session.canAddOutput(output) { session.addOutput(output) }
 
             // Con la forma bloqueada se recorta mucho al girar: se captura en 4K para no perder nitidez.
-            let wanted: Resolution = locked ? .p2160 : video.resolution
-            let choice = choose(device, resolution: wanted, fps: video.fps) ?? choose(device, resolution: video.resolution, fps: video.fps)
-            try device.lockForConfiguration()
-            if let choice {
+            let normal = choose(device, resolution: video.resolution, fps: video.fps)
+            let sharper = locked ? choose(device, resolution: .p2160, fps: video.fps) : nil
+            let choice = sharper?.isExact == true ? sharper : normal
+            fps = choice?.fps ?? video.fps
+            if let choice, (try? device.lockForConfiguration()) != nil {
                 device.activeFormat = device.formats[choice.format.index]
                 let duration = CMTime(value: 1, timescale: CMTimeScale(choice.fps))
                 device.activeVideoMinFrameDuration = duration
                 device.activeVideoMaxFrameDuration = duration
+                device.unlockForConfiguration()
             }
-            device.unlockForConfiguration()
             output.connection(with: .video)?.preferredVideoStabilizationMode = video.stabilization ? .auto : .off
             session.commitConfiguration()
             self.device = device
             watchRotation(of: device)
             apply(settings, to: device)
-            if !session.isRunning { session.startRunning() }
+            wantsRunning = true
+            resume()
 
             var result = Result(limits: limits(of: device))
-            if let choice, !locked, !choice.isExact {
+            if let choice = normal, !choice.isExact {
                 result.notice = "Esta cámara llega a \(choice.format.height)p a \(choice.fps) fps."
             }
             return result
@@ -99,6 +136,7 @@ final class CameraCapture: NSObject, @unchecked Sendable {
 
     func stop() {
         queue.async { [self] in
+            wantsRunning = false
             if session.isRunning { session.stopRunning() }
             #if targetEnvironment(simulator)
             synthetic = nil
@@ -140,9 +178,10 @@ final class CameraCapture: NSObject, @unchecked Sendable {
         let top = min(device.maxAvailableVideoZoomFactor * scale, 15)
         let custom = device.isExposureModeSupported(.custom)
         return CameraLimits(
+            naturalZoom: device.isVirtualDevice ? 1 : device.minAvailableVideoZoomFactor * scale,
             zoom: (device.minAvailableVideoZoomFactor * scale)...max(top, device.minAvailableVideoZoomFactor * scale),
             iso: custom ? Double(format.minISO)...Double(format.maxISO) : nil,
-            exposure: custom ? format.minExposureDuration.seconds...min(format.maxExposureDuration.seconds, 1.0 / 24) : nil,
+            exposure: custom ? format.minExposureDuration.seconds...min(format.maxExposureDuration.seconds, 1 / Double(fps)) : nil,
             hasFocus: device.isLockingFocusWithCustomLensPositionSupported,
             hasWhiteBalance: device.isLockingWhiteBalanceWithCustomDeviceGainsSupported
         )
@@ -153,8 +192,10 @@ final class CameraCapture: NSObject, @unchecked Sendable {
         defer { device.unlockForConfiguration() }
         let format = device.activeFormat
 
-        let zoom = settings.zoom / device.displayVideoZoomFactorMultiplier
-        device.videoZoomFactor = min(max(zoom, device.minAvailableVideoZoomFactor), device.maxAvailableVideoZoomFactor)
+        let scale = device.displayVideoZoomFactorMultiplier
+        // Sin elección: 1× en la cámara combinada y el ángulo completo en cada lente suelto.
+        let natural = device.isVirtualDevice ? 1 / scale : device.minAvailableVideoZoomFactor
+        device.videoZoomFactor = min(max(settings.zoom.map { $0 / scale } ?? natural, device.minAvailableVideoZoomFactor), device.maxAvailableVideoZoomFactor)
 
         if (settings.iso != nil || settings.exposure != nil), device.isExposureModeSupported(.custom) {
             let seconds = settings.exposure ?? device.exposureDuration.seconds

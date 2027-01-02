@@ -1,4 +1,5 @@
 import AVFoundation
+import IRLSuitCore
 import WebRTC
 
 /// Reparte cada fotograma entre el visor y el envío. Se llama desde la cola de la cámara.
@@ -11,6 +12,7 @@ final class FrameSink: @unchecked Sendable {
     private var isSending = true
     private var lastBuffer: CVPixelBuffer?
     private var lastSent: CFTimeInterval = 0
+    private var lastCamera: CFTimeInterval = 0
 
     init() { preview.videoGravity = .resizeAspect }
 
@@ -25,13 +27,16 @@ final class FrameSink: @unchecked Sendable {
     func setSending(_ on: Bool) { lock.withLock { isSending = on } }
 
     func push(_ buffer: CVPixelBuffer, time: CMTime) {
+        lock.withLock { lastCamera = CACurrentMediaTime() }
         show(buffer, time: time)
         send(buffer)
     }
 
-    /// Repite el último fotograma mientras la cámara nueva arranca, para que OBS no lo tome por un corte.
+    /// Repite el último fotograma unos segundos mientras la cámara nueva arranca, para que OBS no lo tome por un corte.
     func repeatLastIfStalled() {
-        let stalled = lock.withLock { CACurrentMediaTime() - lastSent > 0.25 ? lastBuffer : nil }
+        let stalled = lock.withLock {
+            FrameRepeat.isNeeded(now: CACurrentMediaTime(), lastCamera: lastCamera, lastSent: lastSent) ? lastBuffer : nil
+        }
         if let stalled { send(stalled) }
     }
 

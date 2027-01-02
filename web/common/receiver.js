@@ -22,7 +22,9 @@ export class Receiver {
   #lastFrame = 0;
   #lastUpdate = null;
   #visible = false;
-  #level = 0; // avance del fade, de 0 a 1
+  #level = 0; // avance del fade de la imagen, de 0 a 1
+  #volume = 0; // lo mismo, del sonido
+  #recheckAt = Infinity;
 
   constructor({ video, stream, fadeMs = 500, MediaStreamImpl = globalThis.MediaStream, now = () => performance.now() }) {
     this.#video = video;
@@ -58,8 +60,10 @@ export class Receiver {
     });
     on('videoaddedtoroom', (detail) => {
       // El SDK ya atiende el primer inicio. Pedirlo con el video en marcha crea un segundo envío.
-      const frozen = this.publisher && this.#now() - this.#lastFrame > FROZEN_MS;
-      if (detail?.streamID === this.#stream && frozen) this.view();
+      // Se comprueba ahora y un momento después: tras un cambio de red la imagen puede no haberse congelado aún.
+      if (detail?.streamID !== this.#stream || !this.publisher) return;
+      if (this.#isFrozen()) this.view();
+      else this.#recheckAt = this.#now() + FROZEN_MS + 500;
     });
     on('dataReceived', (detail) => this.#receive(detail));
   }
@@ -75,16 +79,24 @@ export class Receiver {
     this.#lastUpdate = now;
     const visible = this.#fader.tick(now);
     const step = this.#fadeMs > 0 ? elapsed / this.#fadeMs : 1;
-    this.#level = Math.min(1, Math.max(0, this.#level + (visible ? step : -step)));
+    const fade = (value, on) => Math.min(1, Math.max(0, value + (on ? step : -step)));
+    this.#level = fade(this.#level, visible);
+    this.#volume = fade(this.#volume, this.#fader.audible(now));
     this.#video.style.opacity = this.#level;
-    this.#video.volume = this.#level;
+    this.#video.volume = this.#volume;
+    if (now >= this.#recheckAt) {
+      this.#recheckAt = Infinity;
+      if (this.publisher && this.#isFrozen()) this.view();
+    }
     // El último fotograma se conserva hasta que termina de desvanecerse.
-    if (this.#level === 0 && !this.publisher && this.#video.srcObject) this.#video.srcObject = null;
+    if (this.#level === 0 && this.#volume === 0 && !this.publisher && this.#video.srcObject) this.#video.srcObject = null;
     if (visible !== this.#visible) {
       this.#visible = visible;
       this.onstatus(visible ? 'En vivo' : 'Sin señal');
     }
   }
+
+  #isFrozen() { return this.#now() - this.#lastFrame > FROZEN_MS; }
 
   /** Nivel del sonido que llega, de 0 a 1. */
   async soundLevel() {
