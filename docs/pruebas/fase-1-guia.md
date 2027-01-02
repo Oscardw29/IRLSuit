@@ -1,0 +1,49 @@
+# Guía de la fase 1: la app IRLSuit
+
+Necesitas lo mismo que en la [fase 0](fase-0-guia.md): la PC con AltServer abierto y AltStore en el iPhone. Si algo falla al instalar, mira ahí **Problemas comunes**.
+
+## 1. Instalar IRLSuit
+
+*En el iPhone, conectado por cable a la PC:*
+
+1. Abre **AltStore → Sources → IRLSuit**. Desliza hacia abajo para refrescar.
+2. Ahora salen dos apps: **IRLSuit** y **IRLSuit Pruebas**. Instala **IRLSuit**.
+3. No borres IRLSuit Pruebas: falta ver su renovación y la prueba de las gafas.
+
+Con cuenta gratis caben 3 apps por iPhone: AltStore, IRLSuit Pruebas e IRLSuit. Si AltStore dice que llegaste al límite, quita otra app que hayas instalado con él.
+
+## 2. Crear una sesión y conectarla con OBS
+
+1. *iPhone:* abre **IRLSuit**, toca **Nueva sesión**, ponle un nombre y toca **Crear**.
+2. *iPhone:* toca **Enviar a mi PC** y mándate el enlace.
+3. *PC, en OBS:* en **Fuentes**, pulsa **+ → Navegador**. Pega el enlace en **URL**, con **Ancho** `1920` y **Alto** `1080`.
+4. *PC, en OBS:* marca la casilla para controlar el audio desde OBS y pulsa **Aceptar**.
+
+Es un enlace nuevo, distinto al de IRLSuit Pruebas. La fuente se queda vacía y transparente hasta que transmitas.
+
+## 3. Prueba corta, con Wi-Fi
+
+Cuelga cualquier llamada. Abre la sesión y toca el **teléfono verde**. Mira OBS mientras haces cada cosa:
+
+| En el iPhone | En OBS debe pasar |
+|---|---|
+| Empezar | La imagen entra suave y se oye tu voz |
+| Intercambiar cámara | Cambia sin cuadro negro |
+| Elegir otra en la lista | Cambia sin cuadro negro |
+| Apagar la cámara | La imagen sale suave y **tu voz sigue** |
+| Silenciar | La imagen sigue y tu voz no |
+| Abrir ajustes y mover el zoom | No se corta |
+| Girar el iPhone | La imagen pasa de horizontal a vertical |
+| Ajustes → apagar **Girar automáticamente** y girar | La imagen sigue horizontal y derecha |
+| Conectar tu micrófono por cable | Se oye ese micrófono |
+| Ir a otra app 5 segundos y volver | La imagen sale y vuelve suave |
+| Modo avión 15 segundos | La imagen sale y vuelve sola |
+| Detener | La imagen y el sonido salen suave |
+
+## 4. Prueba de una hora
+
+Con datos móviles y fuera de casa. Durante la hora recibe una llamada, cambia de cámara y camina por sitios con mala señal.
+
+**Pasa si** en OBS nunca hubo un cuadro negro ni una imagen congelada más de 2 segundos, y todo volvió solo.
+
+**Anota:** la batería al empezar y al terminar, si se calentó y los **Datos** que marca el indicador de arriba a la derecha al tocarlo.
