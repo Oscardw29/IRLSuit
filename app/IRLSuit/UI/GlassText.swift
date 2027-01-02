@@ -43,11 +43,12 @@ struct GlassText: View {
 
     var body: some View {
         let shape = GlyphShape(text: text)
+        // Sin el vidrio del sistema: dobla el paisaje dentro de cada letra y parecen bordes internos.
         ZStack {
-            Color.clear.glassEffect(.clear, in: shape)
-            shape.fill(LinearGradient(colors: [.white.opacity(0.62), .white.opacity(0.2)], startPoint: .top, endPoint: .bottom))
-            shape.stroke(LinearGradient(colors: [.white.opacity(0.75), .white.opacity(0.1)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 0.8)
+            shape.fill(LinearGradient(colors: [.white.opacity(0.66), .white.opacity(0.24)], startPoint: .top, endPoint: .bottom))
+            shape.stroke(LinearGradient(colors: [.white.opacity(0.7), .white.opacity(0.12)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 0.7)
         }
+        .shadow(color: .black.opacity(0.18), radius: 8, y: 2)
         .accessibilityHidden(true)
     }
 }

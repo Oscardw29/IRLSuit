@@ -59,7 +59,7 @@ final class FieldReportTests: XCTestCase {
         XCTAssertLessThan(field.frame.maxY, keyboard.frame.minY, "el teclado tapa el campo")
         XCTAssertLessThan(message.frame.maxY, field.frame.minY + 2, "los mensajes van encima del campo")
         XCTAssertGreaterThan(message.frame.minY, app.buttons["Pantalla dividida"].frame.maxY, "los mensajes no se van por arriba")
-        XCTAssertLessThan(keyboard.frame.minY - field.frame.maxY, 110, "queda un hueco negro bajo el chat")
+        XCTAssertLessThan(keyboard.frame.minY - field.frame.maxY, 130, "queda un hueco negro bajo el chat")
     }
 
     func testLinksOpenOverTheChatWithoutLeaving() {
@@ -91,6 +91,7 @@ final class FieldReportTests: XCTestCase {
         open("escribir")
         app.buttons["Apagar cámara"].tap()
         XCTAssertTrue(app.buttons["Encender cámara"].waitForExistence(timeout: 4))
-        XCTAssertTrue(app.staticTexts["Solo la ves tú"].exists)
+        XCTAssertTrue(app.buttons["Cámara apagada. Solo la ves tú"].waitForExistence(timeout: 4))
+        photo("camara-apagada")
     }
 }

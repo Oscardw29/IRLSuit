@@ -73,6 +73,8 @@ struct ViewerView: View {
             if broadcast.session.guides.showsInfo, !showsCameras {
                 StreamInfo(broadcast: broadcast)
                     .padding(.top, edges.top + (showsControls ? 54 : 4)).padding(.trailing, edges.trailing + 2)
+                    // En horizontal, el círculo del chat descansa en ese mismo borde.
+                    .padding(.trailing, isWide && !isSplit && !isClear && broadcast.session.chatSpot.isRight ? 62 : 0)
                     .frame(width: viewer.width, height: viewer.height, alignment: .topTrailing)
                     .offset(x: viewer.minX, y: viewer.minY)
             }
@@ -247,7 +249,7 @@ struct ViewerView: View {
             .overlay { if showsControls { shade } }
             .contentShape(.rect)
             .onTapGesture { withAnimation(.smooth(duration: 0.25)) { showsControls.toggle() } }
-            .accessibilityLabel("Imagen que recibe OBS")
+            .accessibilityLabel(broadcast.isCameraOn ? "Imagen que recibe OBS" : "Cámara apagada. Solo la ves tú")
             .accessibilityHint(showsControls ? "Toca para ocultar los controles" : "Toca para mostrar los controles")
             .accessibilityAddTraits(.isButton)
     }
@@ -327,6 +329,7 @@ struct ViewerView: View {
                 Text("Solo la ves tú").font(.subheadline).foregroundStyle(.white.opacity(0.75))
             }
             .foregroundStyle(.white).shadow(color: .black.opacity(0.7), radius: 5)
+            .offset(y: 62) // deja libre el nivelador
         }
         .allowsHitTesting(false)
     }

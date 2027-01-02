@@ -46,6 +46,21 @@ Pasos para preparar los paneles: [guía de la fase 2](fase-2-guia.md).
 | ☐ 26 | Cerrar el chat 5 minutos y volver a abrirlo | Aparecen los mensajes nuevos |
 | ☐ 27 | 20 minutos en directo con el chat abierto, girando y cambiando de pestaña | OBS no nota nada. Anota si el iPhone se calienta |
 
+## De tus correcciones sobre la 0.1.22
+
+En el simulador ya pasan con toques reales: el borde de los botones, los enlaces, el zoom, el teclado y la cámara apagada.
+
+| # | En el iPhone | Debe pasar |
+|---|---|---|
+| ☐ 28 | Usarla una hora o más, también conectando y quitando audífonos y con llamadas | No se cierra sola. Si pasa, al abrirla sale **Enviar informe**: mándamelo |
+| ☐ 29 | En directo con buen wifi, sin tocar nada, 30 minutos | No aparece «Reconectando» |
+| ☐ 30 | Tocar un enlace de YouTube en tu chat | Se abre encima del chat, sin abrir la app de YouTube |
+| ☐ 31 | Escribir en tu chat de siempre | Se ven los mensajes y lo que escribes, sin hueco negro |
+| ☐ 32 | **Ajustes → Video → Información de la transmisión**, y pasar de 720p a 1080p y a 4K | El tamaño de arriba a la derecha cambia. Con mala señal puede bajar solo |
+| ☐ 33 | Mantener **Cambiar** y deslizar, con **Trasera automática** | Zoom suave, también al pasar de un lente a otro |
+| ☐ 34 | Nivelador, de pie y en horizontal | La línea sigue el horizonte y se pone amarilla al estar derecho |
+| ☐ 35 | Transmitir más de 10 minutos sin cargador y volver al inicio | La tarjeta dice para cuánto directo te queda batería |
+
 ## De la fase 0
 
 - ☐ **15. Renovación con AltStore, en los dos iPhone.** Con AltServer abierto en la PC: **AltStore → My Apps → Refresh All**. Debe volver a marcar 7 días. La firma caduca el **viernes 8 de enero**: 4:47 p. m. en el primer iPhone y 5:12 p. m. en el 15 Pro Max.

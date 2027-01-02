@@ -8,6 +8,7 @@ enum Demo {
     #if targetEnvironment(simulator)
     private static let screen = UserDefaults.standard.string(forKey: "pantalla")
 
+    static var isActive: Bool { screen != nil }
     static var showsSettings: Bool { screen?.hasPrefix("ajustes") == true }
     static var showsCameras: Bool { screen == "selector" }
     static var settingsPage: SettingsView.Page? {
@@ -96,6 +97,7 @@ enum Demo {
         }
     }
     #else
+    static let isActive = false
     static let showsSettings = false
     static let showsCameras = false
     static let report: URL? = nil

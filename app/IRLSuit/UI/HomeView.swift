@@ -30,7 +30,7 @@ struct HomeView: View {
             .navigationDestination(isPresented: $showsAll) { all }
         }
         .task {
-            report = Diary.shared.report() ?? Demo.report
+            report = Demo.isActive ? Demo.report : Diary.shared.report()
             await library.load()
             await Demo.open(self)
         }
