@@ -88,7 +88,7 @@ struct SettingsView: View {
             }
             AutoRow(title: "Balance de blancos", value: $broadcast.cameraSettings.whiteBalance, range: limits.hasWhiteBalance ? 2500...9000 : nil, initial: 5500) { "\(Int($0)) K" }
         } footer: {
-            Text("El botón de intercambiar alterna entre la A y la B. El resto se guarda para «\(CameraCatalog.all.first { $0.id == broadcast.cameraID }?.name ?? "esta cámara")». Si fijas la ISO o la exposición, la otra deja de ajustarse sola.")
+            Text("El botón Cambiar alterna entre la A y la B. El resto se guarda para «\(CameraCatalog.all.first { $0.id == broadcast.cameraID }?.name ?? "esta cámara")». Si fijas la ISO o la exposición, la otra deja de ajustarse sola.")
         }
     }
 

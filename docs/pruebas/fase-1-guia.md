@@ -2,7 +2,7 @@
 
 Necesitas lo mismo que en la [fase 0](fase-0-guia.md): la PC con AltServer abierto y AltStore en el iPhone. Si algo falla al instalar, mira ahí **Problemas comunes**.
 
-Los nombres de los botones son los del diseño nuevo, posterior a la versión 0.1.13. Si tienes la 0.1.13, actualiza primero.
+Los nombres de los botones son los del diseño nuevo, desde la versión 0.1.16. Si tienes una anterior, actualiza primero.
 
 ## 1. Instalar IRLSuit
 

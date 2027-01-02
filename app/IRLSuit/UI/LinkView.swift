@@ -16,6 +16,8 @@ struct LinkView: View {
                     step(3, "Marca la casilla para controlar el audio desde OBS y pulsa Aceptar.")
                 }
             }
+            .tint(.accentPink)
+            .listItemTint(.accentPink)
             .scrollContentBackground(.hidden)
             .background { AppBackground() }
             .navigationTitle("Conectar con OBS")
