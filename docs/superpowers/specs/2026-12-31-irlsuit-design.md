@@ -204,6 +204,13 @@ El audio sigue al aire si iOS lo permite. El video se va con fade, porque iOS ap
 - **Latencia** tiene tres niveles: baja, equilibrada (inicial) y estable. Ajusta el búfer del teléfono y el de la página en OBS. Más latencia aguanta mejor una red mala.
 - Si iOS no permite ajustar la ganancia de un micrófono, se aplica por software.
 
+### Escuchar OBS con audífonos (pedido el 2027-01-02)
+
+- **Dos teléfonos:** el segundo reproduce el sonido de OBS completo y el de los paneles, por su altavoz o por audífonos. El primero no suena nunca.
+- **Un teléfono:** lo mismo, pero **solo con audífonos conectados**. Sin ellos se calla al instante, para que nada entre por el micrófono. Opción apagada de inicio.
+- **Cómo sale de OBS:** OBS WebSocket no envía sonido. Hace falta llevar el audio de monitoreo de OBS a un cable de audio virtual en la PC y que la página puente lo envíe. Los documentos de VDO.Ninja describen ese camino (https://docs.vdo.ninja/guides/audio). Hay que probarlo en la fase 3, porque la página dentro de OBS puede necesitar una opción de arranque para leer audio; si no funciona, se abre en el navegador.
+- **Riesgo a medir:** reproducir y grabar a la vez en el iPhone, sobre todo con audífonos Bluetooth, no debe quitarle el micrófono a la transmisión.
+
 ### Ray-Ban Meta
 
 - Usan el SDK oficial de Meta por **Bluetooth Classic**, que no requiere permisos de pago.
