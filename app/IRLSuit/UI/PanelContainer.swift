@@ -92,7 +92,7 @@ struct PanelContainer: View {
                         Button { choose(tab) } label: {
                             Text(tab.name).font(.subheadline.weight(isOpen ? .semibold : .medium)).lineLimit(1)
                                 .foregroundStyle(.white.opacity(isOpen ? 1 : 0.68))
-                                .padding(.horizontal, 15).frame(minWidth: 64, minHeight: 36)
+                                .padding(.horizontal, 12).frame(minWidth: 60, minHeight: 36)
                                 .background(.white.opacity(isOpen ? 0.15 : 0), in: .capsule)
                                 .contentShape(.capsule)
                         }

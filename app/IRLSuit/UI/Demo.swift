@@ -42,7 +42,7 @@ enum Demo {
         (navigator.mediaDevices?navigator.mediaDevices.getUserMedia({audio:true}):Promise.reject({name:'sin API'})).then(()=>r.textContent+='CONCEDIDO',e=>r.textContent+=e.name)})},600));
         </script>
         """
-        return "<meta name=viewport content='width=device-width'><body style='margin:0;padding:6px 16px;min-height:95vh;display:flex;flex-direction:column;justify-content:flex-end;font:600 16px -apple-system;color:#fff;text-shadow:0 1px 3px #000'>\(rows)\(address.hasSuffix("sonido") ? sound : "")"
+        return "<meta name=viewport content='width=device-width'><body style='margin:0;padding:6px 16px;min-height:95vh;display:flex;flex-direction:column;justify-content:flex-end;font:600 16px -apple-system;color:#fff;text-shadow:0 1px 3px #000'>\(address.hasSuffix("sonido") ? sound : rows)"
     }
 
     static func pretend(_ broadcast: Broadcast) async {

@@ -286,7 +286,7 @@ private struct PanelsSection: View {
                 Text(panel.name).foregroundStyle(.white)
                 Spacer()
                 if panel.url.isEmpty { Text("Sin enlace").foregroundStyle(.secondary) }
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.white.opacity(0.3))
             }
         }
     }
