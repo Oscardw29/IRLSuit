@@ -1,4 +1,5 @@
 import AVFoundation
+import IRLSuitCore
 
 struct CameraDescriptor: Identifiable, Hashable, Sendable {
     let id: String
