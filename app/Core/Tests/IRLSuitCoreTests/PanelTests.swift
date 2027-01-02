@@ -56,6 +56,8 @@ final class PanelTests: XCTestCase {
         XCTAssertEqual(SplitLayout.ratio(at: CGPoint(x: 0, y: 5), in: tall), 0.68)
         XCTAssertEqual(SplitLayout.ratio(at: CGPoint(x: 0, y: 899), in: tall), 0.3)
         XCTAssertEqual(SplitLayout.ratio(at: CGPoint(x: 360, y: 0), in: wide), 0.4)
+        // En horizontal la cámara conserva sitio para sus cinco botones.
+        XCTAssertEqual(SplitLayout.ratio(at: CGPoint(x: 890, y: 0), in: wide), 0.6)
         XCTAssertEqual(SplitLayout(size: tall, ratio: 9).panel.height, 612, accuracy: 0.01)
     }
 
@@ -94,6 +96,20 @@ final class PanelTests: XCTestCase {
         } }
         XCTAssertEqual(right.index(at: right.points[1]), 1)
         XCTAssertNil(right.index(at: CGPoint(x: 357, y: 400)))
+    }
+
+    func testFanItemsNeverOverlap() {
+        for size in [CGSize(width: 402, height: 874), CGSize(width: 874, height: 402)] {
+            for y in stride(from: 90.0, through: size.height - 60, by: 40) { for count in 2...6 {
+                let fan = FanLayout(center: CGPoint(x: size.width - 43, y: y), size: size, count: count)
+                for (a, b) in zip(fan.points, fan.points.dropFirst()) { XCTAssertGreaterThan(hypot(a.x - b.x, a.y - b.y), 54, "\(size) \(y) \(count)") }
+                for (index, point) in fan.points.enumerated() {
+                    XCTAssertEqual(fan.index(at: point), index)
+                    XCTAssertGreaterThan(point.x, 27)
+                    XCTAssertGreaterThan(point.y, 27); XCTAssertLessThan(point.y, size.height - 27)
+                }
+            } }
+        }
     }
 
     func testStripPicksByFingerPosition() {

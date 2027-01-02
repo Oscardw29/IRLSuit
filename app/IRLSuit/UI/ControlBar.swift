@@ -87,11 +87,12 @@ struct ControlBar: View {
                 picked = nil
                 withAnimation(.snappy(duration: 0.25)) { showsTabs = true }
             } onMove: { value, isHeld in
-                guard isHeld, hypot(value.translation.width, value.translation.height) > 14 else { return }
+                // Volver al botón, o subir el dedo más allá de la fila, es arrepentirse.
+                guard isHeld, hypot(value.translation.width, value.translation.height) > 14, value.location.y > -170 else { return picked = nil }
                 picked = TabStrip.index(x: value.location.x, center: width / 2, itemWidth: itemWidth, count: broadcast.session.tabs.count)
-            } onRelease: { isHeld in
+            } onRelease: { release in
                 let tabs = broadcast.session.tabs
-                if isHeld, let picked, tabs.indices.contains(picked) { openTabs(tabs[picked]) }
+                if release == .held, let picked, tabs.indices.contains(picked) { openTabs(tabs[picked]) }
                 withAnimation(.smooth(duration: 0.25)) { showsTabs = false }
             })
             .sensoryFeedback(.selection, trigger: picked)

@@ -7,10 +7,11 @@ import CoreGraphics
 public struct SplitLayout: Sendable {
     public let panel: CGRect
     public let viewer: CGRect
-    private static let limits = 0.3...0.68
+    /// En horizontal la cámara necesita más ancho para sus botones.
+    private static func limits(_ size: CGSize) -> ClosedRange<Double> { size.width > size.height ? 0.3...0.6 : 0.3...0.68 }
 
     public init(size: CGSize, ratio: Double) {
-        let ratio = min(max(ratio, Self.limits.lowerBound), Self.limits.upperBound)
+        let ratio = Self.clamp(ratio, in: size)
         if size.width > size.height {
             let width = size.width * ratio
             panel = CGRect(x: 0, y: 0, width: width, height: size.height)
@@ -25,6 +26,11 @@ public struct SplitLayout: Sendable {
     /// Parte del panel cuando el divisor se arrastra hasta `point`.
     public static func ratio(at point: CGPoint, in size: CGSize) -> Double {
         let ratio = size.width > size.height ? point.x / size.width : 1 - point.y / size.height
+        return clamp(ratio, in: size)
+    }
+
+    public static func clamp(_ ratio: Double, in size: CGSize) -> Double {
+        let limits = limits(size)
         return min(max(ratio, limits.lowerBound), limits.upperBound)
     }
 }
@@ -69,12 +75,19 @@ public struct FanLayout: Sendable {
 
     public init(center: CGPoint, size: CGSize, count: Int) {
         guard count > 0 else { points = []; return }
-        let radius = max(104, Double(count - 1) * 20.8)
         let edge = Self.itemSize / 2 + 4
         // Ángulos que no se salen por arriba ni por abajo.
-        let lowest = max(asin(min(max((edge - center.y) / radius, -1), 1)), -80 * .pi / 180)
-        let highest = min(asin(min(max((size.height - edge - center.y) / radius, -1), 1)), 80 * .pi / 180)
-        let span = min(52 * .pi / 180 * Double(count - 1), highest - lowest)
+        func arc(_ radius: Double) -> ClosedRange<Double> {
+            let lowest = max(asin(min(max((edge - center.y) / radius, -1), 1)), -80 * .pi / 180)
+            let highest = min(asin(min(max((size.height - edge - center.y) / radius, -1), 1)), 80 * .pi / 180)
+            return min(lowest, highest)...highest
+        }
+        // Cerca de una esquina el arco es corto: se abre más para que no se encimen.
+        var radius = 104.0
+        func step(_ radius: Double) -> Double { 2 * asin(min((Self.itemSize + 4) / (2 * radius), 1)) }
+        while count > 1, radius < 420, step(radius) * Double(count - 1) > arc(radius).upperBound - arc(radius).lowerBound { radius += 8 }
+        let lowest = arc(radius).lowerBound, highest = arc(radius).upperBound
+        let span = min(max(52 * .pi / 180 * 104 / radius, step(radius)) * Double(count - 1), highest - lowest)
         let middle = min(max(0, lowest + span / 2), highest - span / 2)
         let side: Double = center.x > size.width / 2 ? -1 : 1
         points = (0..<count).map { index in
@@ -85,7 +98,9 @@ public struct FanLayout: Sendable {
 
     /// Pestaña bajo el dedo.
     public func index(at point: CGPoint) -> Int? {
-        points.firstIndex { hypot($0.x - point.x, $0.y - point.y) < 40 }
+        let distances = points.map { hypot($0.x - point.x, $0.y - point.y) }
+        guard let nearest = distances.indices.min(by: { distances[$0] < distances[$1] }), distances[nearest] < 40 else { return nil }
+        return nearest
     }
 }
 

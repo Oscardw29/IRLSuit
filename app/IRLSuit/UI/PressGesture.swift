@@ -8,14 +8,18 @@ extension EnvironmentValues {
 
 /// Tocar, arrastrar o mantener presionado sobre la misma pieza.
 struct PressGesture: ViewModifier {
+    enum Release { case held, dragged, cancelled }
+
     let space: String
     /// Deslizar sin esperar también cuenta como mantener presionado.
     var slidingHolds = false
+    /// Con `false`, mantener presionado no hace nada y se puede seguir arrastrando.
+    var canHold = true
     let onTap: () -> Void
     var onHold: () -> Void = {}
     /// Movimiento del dedo; `isHeld` dice si se mantuvo presionado.
     var onMove: (DragGesture.Value, _ isHeld: Bool) -> Void = { _, _ in }
-    var onRelease: (_ isHeld: Bool) -> Void = { _ in }
+    var onRelease: (Release) -> Void = { _ in }
 
     @State private var press = Press()
     @State private var hold: Task<Void, Never>?
@@ -35,7 +39,9 @@ struct PressGesture: ViewModifier {
                 guard !isTouching else { return }
                 Task { @MainActor in if press.isDown { finish(isCancelled: true) } }
             }
+            .onDisappear { if press.isDown { finish(isCancelled: true) } }
             .sensoryFeedback(.impact(weight: .medium), trigger: holds)
+            .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isButton)
             .accessibilityAction(.default, onTap)
     }
@@ -47,7 +53,7 @@ struct PressGesture: ViewModifier {
             press.begin()
             hold = Task { @MainActor in
                 try? await Task.sleep(for: .seconds(Press.holdDelay))
-                if !Task.isCancelled, press.holdElapsed() { began() }
+                if !Task.isCancelled, canHold, press.holdElapsed() { began() }
             }
         }
         if press.move(distance: hypot(value.translation.width, value.translation.height)) {
@@ -68,7 +74,7 @@ struct PressGesture: ViewModifier {
         switch press.end() {
         case .none: break
         case .tap: if !isCancelled { onTap() }
-        case .drag, .hold: onRelease(wasHeld)
+        case .drag, .hold: onRelease(isCancelled ? .cancelled : wasHeld ? .held : .dragged)
         }
     }
 }

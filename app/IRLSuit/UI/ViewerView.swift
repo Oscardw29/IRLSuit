@@ -15,7 +15,7 @@ struct ViewerView: View {
     @State private var confirmsExit = false
     @State private var mode = Demo.panelMode
     @State private var tabID: UUID?
-    @State private var dividerRatio: Double?
+    @GestureState private var dividerRatio: Double?
     @State private var controlsHeight: CGFloat = 150
     @State private var keyboard: CGFloat = 0
     @Environment(\.dismiss) private var dismiss
@@ -80,7 +80,7 @@ struct ViewerView: View {
             }
             if isSplit, keyboard == 0 { divider(parts, size, isWide: isWide) }
             if !isClear, !isSplit, !showsCameras {
-                FloatingChat(size: size, area: circleArea(size, insets, isWide: isWide), bubble: mode == .bubble ? bubble : nil,
+                FloatingChat(size: size, area: circleArea(size, insets, isWide: isWide), bubble: mode == .bubble ? lifted(bubble, size, insets) : nil,
                              spot: Bindable(broadcast).session.chatSpot, others: Array(broadcast.session.tabs.dropFirst())) {
                     tabID = broadcast.session.tabs.first?.id
                     change(to: mode == .bubble ? .hidden : .bubble)
@@ -154,7 +154,8 @@ struct ViewerView: View {
 
     private func circleArea(_ size: CGSize, _ insets: EdgeInsets, isWide: Bool) -> CGRect {
         let top = insets.top + 62
-        let bottom = isWide ? max(insets.bottom, 12) : insets.bottom + controlsHeight + 20
+        // En horizontal, con el globo abierto los botones pasan a la derecha: el círculo queda por encima.
+        let bottom = isWide && mode != .bubble ? max(insets.bottom, 12) : insets.bottom + controlsHeight + 20
         // En horizontal se aparta de la isla y de las esquinas.
         let side = isWide ? max(insets.leading, insets.trailing) * 0.6 : 0
         return CGRect(x: side, y: top, width: size.width - side * 2, height: max(size.height - top - bottom, FloatingSpot.diameter))
@@ -175,34 +176,41 @@ struct ViewerView: View {
             .contentShape(.rect)
             .position(x: isWide ? parts.viewer.minX : size.width / 2, y: isWide ? size.height / 2 : parts.viewer.maxY)
             .gesture(DragGesture(minimumDistance: 2, coordinateSpace: .named("visor"))
-                .onChanged { dividerRatio = SplitLayout.ratio(at: $0.location, in: size) }
-                .onEnded {
-                    broadcast.session.splitRatio = SplitLayout.ratio(at: $0.location, in: size)
-                    dividerRatio = nil
-                })
+                .updating($dividerRatio) { value, ratio, _ in ratio = SplitLayout.ratio(at: value.location, in: size) }
+                .onEnded { broadcast.session.splitRatio = SplitLayout.ratio(at: $0.location, in: size) })
             .accessibilityElement()
             .accessibilityLabel("Divisor")
             .accessibilityValue("Panel al \(Int(broadcast.session.splitRatio * 100)) por ciento")
             .accessibilityAdjustableAction { direction in
                 let ratio = broadcast.session.splitRatio + (direction == .increment ? 0.08 : -0.08)
-                broadcast.session.splitRatio = min(max(ratio, 0.3), 0.68)
+                broadcast.session.splitRatio = SplitLayout.clamp(ratio, in: size)
             }
     }
 
     /// El chat sobre la cámara. Deja pasar los toques: es para leer.
     private func clearChat(_ chat: Panel, _ frame: CGRect) -> some View {
-        Group {
-            if chat.url.isEmpty {
-                Text("Pega el enlace de tu chat en Ajustes → Paneles").font(.subheadline.weight(.semibold)).shadow(color: .black, radius: 4)
-                    .foregroundStyle(.white).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-            } else {
-                WebContainer(view: broadcast.panels.page(for: chat).view)
-                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.25)], startPoint: .top, endPoint: .bottom))
+        let page = broadcast.panels.page(for: chat)
+        return ZStack(alignment: .bottomLeading) {
+            WebContainer(view: page.view)
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.25)], startPoint: .top, endPoint: .bottom))
+                .allowsHitTesting(false)
+            switch page.state {
+            case .ready, .loading: EmptyView()
+            case .empty: Text("Pega el enlace de tu chat en Ajustes → Paneles").modifier(ClearNote())
+            case .failed(let reason):
+                Button { page.load() } label: { Text("\(reason) \(Text("Reintentar").foregroundStyle(Color.accentPink))").modifier(ClearNote()) }
+                    .buttonStyle(PressableStyle())
             }
         }
-        .allowsHitTesting(false)
         .frame(width: frame.width, height: frame.height)
         .offset(x: frame.minX, y: frame.minY)
+    }
+
+    private struct ClearNote: ViewModifier {
+        func body(content: Content) -> some View {
+            content.font(.subheadline.weight(.semibold)).foregroundStyle(.white).multilineTextAlignment(.leading)
+                .padding(.horizontal, 15).padding(.vertical, 10).darkGlass(.rect(cornerRadius: 20))
+        }
     }
 
     private func closeCameras() { withAnimation(.smooth(duration: 0.3)) { showsCameras = false } }
@@ -263,6 +271,7 @@ struct ViewerView: View {
                 Label { Text(text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.accentPink) }
                     .font(.subheadline.weight(.medium)).padding(.horizontal, 16).padding(.vertical, 11)
                     .darkGlass(.rect(cornerRadius: 22))
+                    .frame(maxWidth: width)
             }
             Spacer(minLength: 0)
             ControlBar(broadcast: broadcast) {

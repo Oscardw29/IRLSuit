@@ -18,7 +18,7 @@ struct PanelContainer: View {
         VStack(spacing: 0) {
             header.padding(.horizontal, isSplit ? 10 : 8).padding(.top, 8).padding(.bottom, 6)
             if let panel {
-                WebPanel(page: broadcast.panels.page(for: panel)) { link in
+                WebPanel(id: panel.id, page: broadcast.panels.page(for: panel)) { link in
                     if let index = broadcast.session.panels.firstIndex(where: { $0.id == panel.id }) { broadcast.session.panels[index].url = link }
                 }
             } else {
@@ -44,17 +44,43 @@ struct PanelContainer: View {
     @ViewBuilder private var header: some View {
         HStack(spacing: 8) {
             if isSplit {
+                back
                 tabs
                 round("Agregar pestaña", "plus") { edited = Panel(name: "") }
                 round("Cerrar pantalla dividida", broadcast.session.isChatTransparent ? "xmark" : "arrow.down.right.and.arrow.up.left", action: close)
             } else {
-                Text(panel?.name ?? "").font(.headline).lineLimit(1).padding(.leading, 10)
+                back
+                if let panel { title(panel) }
                 Spacer(minLength: 0)
                 round("Pantalla dividida", "arrow.up.left.and.arrow.down.right", action: expand)
                 round("Cerrar", "xmark", action: close)
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    /// Solo aparece si se abrió un enlace dentro del panel.
+    @ViewBuilder private var back: some View {
+        if let panel {
+            let page = broadcast.panels.page(for: panel)
+            if page.canGoBack { round("Volver", "chevron.left") { page.goBack() } }
+        }
+    }
+
+    private func title(_ panel: Panel) -> some View {
+        Menu { options(panel) } label: {
+            HStack(spacing: 5) {
+                Text(panel.name).font(.headline).lineLimit(1)
+                Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(.white.opacity(0.6))
+            }
+            .padding(.leading, 10).frame(minHeight: 44).contentShape(.rect)
+        }
+        .foregroundStyle(.white)
+    }
+
+    @ViewBuilder private func options(_ panel: Panel) -> some View {
+        Button("Recargar", systemImage: "arrow.clockwise") { broadcast.panels.page(for: panel).load() }
+        Button("Editar", systemImage: "pencil") { edited = panel }
     }
 
     private var tabs: some View {
@@ -70,10 +96,7 @@ struct PanelContainer: View {
                                 .background(.white.opacity(isOpen ? 0.15 : 0), in: .capsule)
                                 .contentShape(.capsule)
                         }
-                        .contextMenu {
-                            Button("Recargar", systemImage: "arrow.clockwise") { broadcast.panels.page(for: tab).load() }
-                            Button("Editar", systemImage: "pencil") { edited = tab }
-                        }
+                        .contextMenu { options(tab) }
                         .accessibilityAddTraits(isOpen ? .isSelected : [])
                         .id(tab.id)
                     }
@@ -103,7 +126,10 @@ struct PanelEditor: View {
     @Environment(\.dismiss) private var dismiss
 
     private var index: Int? { broadcast.session.panels.firstIndex { $0.id == panel.id } }
-    private var isValid: Bool { !panel.name.trimmingCharacters(in: .whitespaces).isEmpty && PanelLink.normalize(panel.url) != nil }
+    /// El chat es el primero y no se quita, pero se puede dejar sin enlace.
+    private var isValid: Bool {
+        !panel.name.trimmingCharacters(in: .whitespaces).isEmpty && (PanelLink.normalize(panel.url) != nil || (index == 0 && panel.url.isEmpty))
+    }
 
     var body: some View {
         NavigationStack {

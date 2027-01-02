@@ -130,7 +130,8 @@ final class Broadcast {
         var settings = cameraSettings
         if settings.preset != nil {
             settings.preset = nil
-            (settings.iso, settings.exposure, settings.whiteBalance) = (reading?.iso, reading?.exposure, reading?.kelvin)
+            let now = reading ?? CameraReading.example(cameraSettings.preset, fps: session.video.fps)
+            (settings.iso, settings.exposure, settings.whiteBalance) = (now?.iso, now?.exposure, now?.kelvin)
         }
         change(&settings)
         cameraSettings = settings
@@ -139,14 +140,16 @@ final class Broadcast {
     /// Mantiene al día los valores mientras los ajustes de cámara están a la vista.
     func watchCamera() async {
         while !Task.isCancelled {
-            let now = cameraSettings.preset == nil ? nil : await capture.reading() ?? CameraReading.example(cameraSettings.preset, fps: session.video.fps)
-            if now != reading { reading = now }
+            if cameraSettings.preset != nil {
+                let now = await capture.reading() ?? CameraReading.example(cameraSettings.preset, fps: session.video.fps)
+                if now != reading { reading = now }
+            }
             try? await Task.sleep(for: .milliseconds(120))
         }
-        reading = nil
     }
 
     func select(_ id: String) async {
+        if cameraID != id { (reading, liveZoom) = (nil, nil) }
         cameraID = id
         do {
             let result = try await capture.select(cameraID: id, video: session.video, settings: cameraSettings, locked: session.lockAspect)

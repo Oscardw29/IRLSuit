@@ -4,10 +4,10 @@ import WebKit
 
 /// Muestra la página de un panel, o qué hacer si no hay nada que mostrar.
 struct WebPanel: View {
+    let id: UUID
     let page: PanelPage
     /// Guarda un enlace pegado aquí mismo.
     let paste: (String) -> Void
-    @State private var text = ""
 
     var body: some View {
         ZStack {
@@ -15,14 +15,31 @@ struct WebPanel: View {
             switch page.state {
             case .ready: EmptyView()
             case .loading: ProgressView().controlSize(.large).tint(.white)
-            case .empty: empty
+            case .empty: PasteForm(save: paste).id(id) // un enlace a medio escribir no pasa a otra pestaña
             case .failed(let reason): failed(reason)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var empty: some View {
+    private func failed(_ reason: String) -> some View {
+        VStack(spacing: 14) {
+            Image(systemName: "wifi.exclamationmark").font(.title2).foregroundStyle(Color.accentPink)
+            Text(reason).font(.subheadline).multilineTextAlignment(.center)
+            Button("Reintentar") { page.load() }
+                .font(.headline).foregroundStyle(.white).padding(.horizontal, 22).frame(minHeight: 44)
+                .background(.white.opacity(0.14), in: .capsule)
+        }
+        .padding(18)
+    }
+}
+
+/// Campo para pegar el enlace ahí mismo.
+private struct PasteForm: View {
+    let save: (String) -> Void
+    @State private var text = ""
+
+    var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Pega aquí el enlace").font(.headline)
@@ -31,11 +48,11 @@ struct WebPanel: View {
                 HStack {
                     TextField("https://", text: $text)
                         .keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .submitLabel(.go).onSubmit(save)
+                        .submitLabel(.go).onSubmit(submit)
                         .padding(.horizontal, 16).frame(minHeight: 46).background(.white.opacity(0.09), in: .capsule)
                     PasteButton(payloadType: String.self) { strings in
                         guard let first = strings.first else { return }
-                        Task { @MainActor in text = first; save() }
+                        Task { @MainActor in text = first; submit() }
                     }
                     .labelStyle(.iconOnly).buttonBorderShape(.capsule).tint(.accentRed)
                 }
@@ -48,18 +65,7 @@ struct WebPanel: View {
         .scrollBounceBehavior(.basedOnSize)
     }
 
-    private func save() { if let url = PanelLink.normalize(text) { paste(url.absoluteString) } }
-
-    private func failed(_ reason: String) -> some View {
-        VStack(spacing: 14) {
-            Image(systemName: "wifi.exclamationmark").font(.title2).foregroundStyle(Color.accentPink)
-            Text(reason).font(.subheadline).multilineTextAlignment(.center)
-            Button("Reintentar") { page.load() }
-                .font(.headline).foregroundStyle(.white).padding(.horizontal, 22).frame(minHeight: 44)
-                .background(.white.opacity(0.14), in: .capsule)
-        }
-        .padding(18)
-    }
+    private func submit() { if let url = PanelLink.normalize(text) { save(url.absoluteString) } }
 }
 
 /// La página misma, sin nada alrededor. Se puede mover de sitio sin que se recargue.

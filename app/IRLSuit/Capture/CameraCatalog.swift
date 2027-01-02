@@ -24,6 +24,8 @@ struct CameraReading: Equatable, Sendable {
     var iso: Double
     var exposure: Double
     var kelvin: Double
+
+    var isValid: Bool { [iso, exposure, kelvin].allSatisfy { $0.isFinite && $0 > 0 } }
 }
 
 enum CameraCatalog {

@@ -1,6 +1,7 @@
 import Foundation
 import IRLSuitCore
 import Observation
+import UIKit
 import WebKit
 
 /// Guarda vivas las páginas de los paneles mientras la transmisión está abierta:
@@ -36,6 +37,8 @@ final class PanelPage: NSObject {
     @ObservationIgnored let view: WKWebView
     @ObservationIgnored private var address = ""
     @ObservationIgnored private var lastCrash = Date.distantPast
+    @ObservationIgnored private var retry: Task<Void, Never>?
+    @ObservationIgnored private var backWatch: NSKeyValueObservation?
 
     override init() {
         let configuration = WKWebViewConfiguration()
@@ -52,6 +55,9 @@ final class PanelPage: NSObject {
         view.scrollView.backgroundColor = .clear
         view.underPageBackgroundColor = .clear
         view.allowsBackForwardNavigationGestures = true
+        backWatch = view.observe(\.canGoBack, options: .new) { [weak self] view, _ in
+            Task { @MainActor in if self?.canGoBack != view.canGoBack { self?.canGoBack = view.canGoBack } }
+        }
     }
 
     func show(_ panel: Panel) {
@@ -62,6 +68,7 @@ final class PanelPage: NSObject {
     }
 
     func load() {
+        retry?.cancel()
         guard !address.isEmpty else { return change(to: .empty) }
         if let sample = Demo.page(address) {
             change(to: .loading)
@@ -76,6 +83,7 @@ final class PanelPage: NSObject {
     func goBack() { view.goBack() }
 
     func close() {
+        retry?.cancel()
         view.stopLoading()
         view.loadHTMLString("", baseURL: nil)
         view.removeFromSuperview()
@@ -90,13 +98,18 @@ final class PanelPage: NSObject {
     private static let silence = """
     (() => {
       const media = HTMLMediaElement.prototype, play = media.play;
-      const hush = element => { try { element.muted = true; element.volume = 0; } catch {} };
-      media.play = function () { hush(this); return play.apply(this, arguments); };
-      for (const type of ['play', 'volumechange', 'loadedmetadata'])
-        document.addEventListener(type, event => { if (event.target instanceof HTMLMediaElement && !event.target.muted) hush(event.target); }, true);
+      const muted = Object.getOwnPropertyDescriptor(media, 'muted');
+      Object.defineProperty(media, 'muted', { configurable: true, get() { return muted.get.call(this); }, set() { muted.set.call(this, true); } });
+      media.play = function () { this.muted = true; return play.apply(this, arguments); };
+      for (const type of ['play', 'loadedmetadata'])
+        document.addEventListener(type, event => { if (event.target instanceof HTMLMediaElement) event.target.muted = true; }, true);
       for (const name of ['AudioContext', 'webkitAudioContext']) {
-        const context = window[name];
-        if (context) context.prototype.resume = () => Promise.resolve();
+        const Original = window[name];
+        if (!Original) continue;
+        window[name] = class extends Original {
+          constructor(...options) { super(...options); super.suspend().catch(() => {}); }
+          resume() { return Promise.resolve(); }
+        };
       }
       if (window.speechSynthesis) window.speechSynthesis.speak = () => {};
     })();
@@ -106,11 +119,17 @@ final class PanelPage: NSObject {
 extension PanelPage: WKNavigationDelegate, WKUIDelegate {
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         let scheme = action.request.url?.scheme?.lowercased() ?? ""
-        return ["https", "http", "about", "blob", "data"].contains(scheme) ? .allow : .cancel
+        guard ["https", "http", "about", "blob", "data"].contains(scheme) else { return .cancel }
+        // Al tocar un enlace, iOS puede abrir la app de Twitch o YouTube y apagar la cámara.
+        // Cargarlo desde aquí lo deja dentro del panel.
+        if action.navigationType == .linkActivated, action.targetFrame?.isMainFrame == true, scheme.hasPrefix("http") {
+            webView.load(action.request)
+            return .cancel
+        }
+        return .allow
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation?) {
-        canGoBack = webView.canGoBack
         if !address.isEmpty { change(to: .ready) }
     }
 
@@ -123,6 +142,12 @@ extension PanelPage: WKNavigationDelegate, WKUIDelegate {
         if error.domain == NSURLErrorDomain, error.code == NSURLErrorCancelled { return }
         if error.domain == "WebKitErrorDomain", error.code == 102 { return }
         change(to: .failed(error.code == NSURLErrorNotConnectedToInternet ? "No hay conexión a internet." : "No se pudo abrir esta página."))
+        // En la calle la señal va y viene: se reintenta sin que nadie toque nada.
+        retry?.cancel()
+        retry = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(10))
+            if !Task.isCancelled { self?.load() }
+        }
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
@@ -138,7 +163,29 @@ extension PanelPage: WKNavigationDelegate, WKUIDelegate {
         return nil
     }
 
-    func webView(_ webView: WKWebView, decideMediaCapturePermissionsFor origin: WKSecurityOrigin, initiatedBy frame: WKFrameInfo, type: WKMediaCaptureType) async -> WKPermissionDecision {
-        .deny
+    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo,
+                 type: WKMediaCaptureType, decisionHandler: @escaping @MainActor (WKPermissionDecision) -> Void) {
+        decisionHandler(.deny)
+    }
+
+    /// Preguntas de la página, como confirmar antes de banear a alguien.
+    func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo,
+                 completionHandler: @escaping @MainActor (Bool) -> Void) {
+        ask(webView, message, [("Cancelar", false), ("Aceptar", true)], completionHandler, otherwise: false)
+    }
+
+    func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo,
+                 completionHandler: @escaping @MainActor () -> Void) {
+        ask(webView, message, [("Aceptar", true)], { _ in completionHandler() }, otherwise: true)
+    }
+
+    private func ask(_ view: WKWebView, _ message: String, _ answers: [(String, Bool)], _ reply: @escaping @MainActor (Bool) -> Void, otherwise: Bool) {
+        var top = view.window?.rootViewController
+        while let next = top?.presentedViewController { top = next }
+        // WebKit cierra la app si no se le contesta.
+        guard let top, !top.isBeingDismissed else { return reply(otherwise) }
+        let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+        for (title, value) in answers { alert.addAction(UIAlertAction(title: title, style: value ? .default : .cancel) { _ in reply(value) }) }
+        top.present(alert, animated: true)
     }
 }

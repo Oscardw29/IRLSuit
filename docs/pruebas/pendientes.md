@@ -2,7 +2,7 @@
 
 Lo que ya está hecho, pero todavía no se ha comprobado en el iPhone. Se actualiza cada vez que se avanza sin probar algo.
 
-Última actualización: 2 de enero de 2027, con IRLSuit 0.1.18.
+Última actualización: 2 de enero de 2027, con la fase 2 programada.
 
 ## Antes de usar la app en un directo de verdad
 
@@ -27,6 +27,24 @@ Necesitas: el iPhone 17 Pro Max con IRLSuit 0.1.18 o posterior, y en la PC, OBS 
 ## La prueba larga de la fase 1
 
 - ☐ **14.** Una hora en la calle con datos móviles, cambiando de cámara, con una llamada y con mala señal. En OBS no debe haber cuadros negros ni imagen congelada más de 2 segundos. Anota batería al empezar y al terminar, si se calentó y los **Datos** que salen al tocar el indicador de arriba.
+
+## De la fase 2
+
+Pasos para preparar los paneles: [guía de la fase 2](fase-2-guia.md).
+
+| # | En el iPhone | Debe pasar |
+|---|---|---|
+| ☐ 17 | Pegar el enlace de tu chat de siempre y abrir el círculo | Se ve el chat; si inicias sesión, puedes escribir |
+| ☐ 18 | En directo, tocar cosas que suenen dentro de un panel, como una alerta de prueba | En el iPhone y en OBS no se oye nada del panel, y tu voz sigue |
+| ☐ 19 | En directo, tocar un enlace del chat | Se abre dentro del panel, sin salir de IRLSuit, y el video sigue en OBS |
+| ☐ 20 | Mantener el círculo presionado, de pie y en horizontal | Las pestañas salen de él y ninguna se sale de la pantalla |
+| ☐ 21 | Mantener **Cambiar** y deslizar | Zoom suave, también entre lentes con **Trasera automática** |
+| ☐ 22 | Probar los siete presets en la calle y en un cuarto, mirando OBS | El cambio es gradual, también al volver a Auto |
+| ☐ 23 | Chat transparente con tu chat sin fondo | Se lee sobre la cámara y los toques pasan |
+| ☐ 24 | Mantener **Pestañas**, deslizar y soltar | Se abre esa pestaña en pantalla dividida |
+| ☐ 25 | Escribir en el chat en pantalla dividida | El teclado no tapa el texto y la cámara no cambia en OBS |
+| ☐ 26 | Cerrar el chat 5 minutos y volver a abrirlo | Aparecen los mensajes nuevos |
+| ☐ 27 | 20 minutos en directo con el chat abierto, girando y cambiando de pestaña | OBS no nota nada. Anota si el iPhone se calienta |
 
 ## De la fase 0
 

@@ -60,11 +60,11 @@ struct FloatingChat: View {
             }
             .shadow(color: .black.opacity(0.45), radius: 12, y: 6)
             .contentShape(.circle)
-            .modifier(PressGesture(space: "visor") {
+            .modifier(PressGesture(space: "visor", canHold: !others.isEmpty) {
                 if isFanned { isFanned = false } else { toggle() }
             } onHold: {
                 picked = nil
-                if !others.isEmpty { isFanned = true }
+                isFanned = true
             } onMove: { value, isHeld in
                 if isHeld {
                     picked = FanLayout(center: spot.center(in: area, avoiding: bubble), size: size, count: others.count).index(at: value.location)
@@ -72,14 +72,16 @@ struct FloatingChat: View {
                     isFanned = false
                     finger = value.location
                 }
-            } onRelease: { isHeld in
-                if isHeld {
+            } onRelease: { release in
+                switch release {
+                case .held:
                     // Sin elegir ninguna, el abanico se queda abierto para tocarlas.
                     if let picked, others.indices.contains(picked) { choose(others[picked]) }
-                } else if let finger {
+                case .dragged, .cancelled:
+                    isFanned = false
                     withAnimation(.spring(duration: 0.45, bounce: 0.25)) {
-                        spot = .settle(finger, in: area)
-                        self.finger = nil
+                        if let finger, release == .dragged { spot = .settle(finger, in: area) }
+                        finger = nil
                     }
                 }
             })

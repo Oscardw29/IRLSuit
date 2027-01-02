@@ -14,7 +14,7 @@ concurrency:
 jobs:
   test:
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
     permissions:
       contents: write
     steps:
@@ -40,11 +40,12 @@ jobs:
           xcrun simctl bootstatus "$id" -b
           xcrun simctl install "$id" build/dd/Build/Products/Debug-iphonesimulator/IRLSuit.app
       - name: Capturas
-        timeout-minutes: 10
+        timeout-minutes: 20
         run: |
           scripts/capturas.sh
           xcrun simctl spawn "$SIMULATOR" launchctl list | grep com.irlsuit.app
       - name: Guardar capturas
+        if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

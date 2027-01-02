@@ -155,6 +155,7 @@ Arriba, un indicador pequeño muestra estado, calidad de red y tiempo al aire.
 - Con el panel de OBS arriba, el ojo de la esquina despliega los controles de OBS sobre el chat, dejando ver una parte del chat debajo.
 - Si se pierde el segundo teléfono, el primero sigue transmitiendo y recupera sus controles con un toque.
 - El visor del segundo recibe una copia ligera (360p) para no gastar el doble de datos ni quitarle calidad a OBS.
+- **Lo que solo el segundo puede hacer sin riesgo (pedido el 2027-01-02):** ahí no hay cámara que perder, así que los enlaces del chat se abren en su app o en Safari, se puede salir de IRLSuit y los paneles suenan con normalidad, con un botón para activar o quitar el sonido. En el teléfono que transmite, los enlaces se quedan dentro del panel y los paneles van siempre mudos: no deben oírse en el directo.
 
 ### Ajustes
 

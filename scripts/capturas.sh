@@ -6,7 +6,7 @@ mkdir -p capturas
 shot() { # nombre pantalla horizontal
   xcrun simctl terminate "$SIMULATOR" $app 2>/dev/null || true
   xcrun simctl launch "$SIMULATOR" $app -pantalla "$2" -horizontal "$3" -AppleLanguages '(es)' -AppleLocale es_CO >/dev/null
-  sleep "${4:-6}"
+  sleep "${4:-5}"
   xcrun simctl io "$SIMULATOR" screenshot "capturas/$1.png" >/dev/null
   [ "$3" = YES ] && sips -r 270 "capturas/$1.png" >/dev/null || true
 }

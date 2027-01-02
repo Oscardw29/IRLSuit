@@ -45,7 +45,8 @@ final class CameraCapture: NSObject, @unchecked Sendable {
     /// Ajustes ya puestos en la cámara, para tocar solo lo que cambia.
     private var applied: CameraSettings?
     private var zoomTarget: Double?
-    private var transition: (from: CameraLook, to: CameraLook, tint: Float, start: CFTimeInterval)?
+    /// `tint` es `nil` al volver al automático: ahí el color ya lo lleva iOS.
+    private var transition: (from: CameraLook, to: CameraLook, tint: Float?, start: CFTimeInterval)?
     private var ticker: DispatchSourceTimer?
     #if targetEnvironment(simulator)
     private var synthetic: SyntheticCamera?
@@ -219,7 +220,7 @@ final class CameraCapture: NSObject, @unchecked Sendable {
         if old == nil {
             device.videoZoomFactor = factor(settings.zoom ?? natural, for: device)
         } else if old?.zoom != settings.zoom {
-            zoomTarget = settings.zoom ?? natural
+            zoomTarget = Double(factor(settings.zoom ?? natural, for: device)) * scale
             tickIfNeeded()
         }
 
@@ -228,7 +229,8 @@ final class CameraCapture: NSObject, @unchecked Sendable {
             if old?.preset != settings.preset { start(look, on: device) }
         } else if old == nil || old?.preset != settings.preset || old?.iso != settings.iso
                     || old?.exposure != settings.exposure || old?.whiteBalance != settings.whiteBalance {
-            leaveLook(on: device)
+            let isManual = settings.iso != nil || settings.exposure != nil
+            if old?.preset != nil, !isManual { easeBack(on: device) } else { leaveLook(on: device) }
             applyExposure(settings, to: device)
             applyWhiteBalance(settings, to: device)
         }
@@ -296,8 +298,9 @@ final class CameraCapture: NSObject, @unchecked Sendable {
     func reading() async -> CameraReading? {
         await withCheckedContinuation { continuation in
             queue.async { [self] in
-                continuation.resume(returning: device.map {
-                    CameraReading(iso: Double($0.iso), exposure: $0.exposureDuration.seconds, kelvin: Double(temperature(of: $0).temperature))
+                continuation.resume(returning: device.flatMap {
+                    let now = CameraReading(iso: Double($0.iso), exposure: $0.exposureDuration.seconds, kelvin: Double(temperature(of: $0).temperature))
+                    return now.isValid ? now : nil
                 })
             }
         }
@@ -323,10 +326,19 @@ final class CameraCapture: NSObject, @unchecked Sendable {
         tickIfNeeded()
     }
 
-    private func put(_ look: CameraLook, tint: Float, on device: AVCaptureDevice) {
+    /// Vuelve al automático tan despacio como llegó, y al final suelta los límites.
+    private func easeBack(on device: AVCaptureDevice) {
+        let limit = device.activeMaxExposureDuration.seconds
+        let frame = 1 / Double(fps)
+        let from = CameraLook(maxSeconds: limit.isFinite && limit > 0 ? min(limit, frame) : frame, bias: Double(device.exposureTargetBias), kelvin: 5000)
+        transition = (from, CameraLook(maxSeconds: frame, bias: 0, kelvin: 5000), nil, CACurrentMediaTime())
+        tickIfNeeded()
+    }
+
+    private func put(_ look: CameraLook, tint: Float?, on device: AVCaptureDevice) {
         device.activeMaxExposureDuration = duration(look.maxSeconds, for: device)
         device.setExposureTargetBias(min(max(Float(look.bias), device.minExposureTargetBias), device.maxExposureTargetBias))
-        if device.isLockingWhiteBalanceWithCustomDeviceGainsSupported { lock(kelvin: look.kelvin, tint: tint, on: device) }
+        if let tint, device.isLockingWhiteBalanceWithCustomDeviceGainsSupported { lock(kelvin: look.kelvin, tint: tint, on: device) }
     }
 
     /// Devuelve a iOS los límites que puso un preset.
@@ -364,8 +376,11 @@ final class CameraCapture: NSObject, @unchecked Sendable {
         if let (from, to, tint, start) = transition {
             let time = CACurrentMediaTime() - start
             let left = Float(max(0, 1 - time / CameraLook.transition))
-            put(.blend(from: from, to: to, at: time), tint: tint * left, on: device)
-            if time >= CameraLook.transition { transition = nil }
+            put(.blend(from: from, to: to, at: time), tint: tint.map { $0 * left }, on: device)
+            if time >= CameraLook.transition {
+                if tint == nil { device.activeMaxExposureDuration = .invalid }
+                transition = nil
+            }
         }
         tickIfNeeded()
     }
