@@ -117,9 +117,9 @@ De izquierda a derecha: micrófono, cámara, intercambiar, lista de cámaras, ch
 - **Tocar la imagen** oculta o muestra los controles.
 - **Micrófono:** silencia. El botón cambia de verde a gris con el ícono tachado.
 - **Cámara:** la apaga. En OBS la imagen se va con fade y el audio sigue.
-- **Intercambiar:** alterna entre la cámara A y la B, que se eligen en ajustes.
+- **Intercambiar:** alterna entre la cámara A y la B, que se eligen en ajustes. Mantenerlo presionado y deslizar hace zoom.
 - **Lista:** todas las cámaras disponibles, incluidas las gafas y "Pantalla del iPhone".
-- **Chat:** abre un globo sobre el visor con el enlace de chat de la sesión. En vertical es una hoja desde abajo.
+- **Chat (cambiado el 2027-01-02):** círculo flotante que se arrastra. Un toque abre el globo; mantenerlo presionado abre las demás pestañas en abanico. Con **chat transparente**, el chat va sobre la cámara sin fondo, el círculo se cambia por el botón Pestañas y las pestañas solo se abren en pantalla dividida.
 - **Teléfono:** verde para empezar a transmitir, rojo para detener.
 - **Ajustes:** ventana encima de todo que oscurece el fondo. La transmisión no se interrumpe.
 
@@ -161,7 +161,7 @@ Arriba, un indicador pequeño muestra estado, calidad de red y tiempo al aire.
 | Sección | Opciones |
 |---|---|
 | Video | Resolución (720p, 1080p, 4K si la cámara puede), fps (24, 30, 60), bitrate máximo, estabilización, y qué cuidar cuando la red no alcanza: fluidez (inicial, baja la resolución) o nitidez (mantiene la resolución, bajan los fps) |
-| Cámara | Zoom, ISO, exposición, enfoque y balance de blancos; los cuatro últimos con botón Auto. Cámaras A y B. |
+| Cámara | Zoom, ISO, exposición, enfoque y balance de blancos; los cuatro últimos con botón Auto. Cámaras A y B. Presets por situación con transición gradual. |
 | Orientación | "Rotar automáticamente" (activado). Desactivado, conserva la relación de aspecto del momento. |
 | Audio | Entrada, ganancia, cancelación de ruido, puerta de ruido, cancelación de eco, frecuencia, latencia |
 | Chat y paneles | Enlace de chat, pestañas, panel personalizado |

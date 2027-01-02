@@ -18,6 +18,13 @@ public struct Session: Identifiable, Equatable, Sendable, Codable {
     public var lastUsed = Date(timeIntervalSince1970: 0)
     /// Segundos al aire de la última transmisión que llegó a OBS; `nil` si aún no hubo ninguna.
     public var lastDuration: Double?
+    /// El primero es siempre el chat.
+    public var panels = [Panel(name: "Chat")]
+    /// Parte de la pantalla que ocupa el panel en pantalla dividida.
+    public var splitRatio = 0.5
+    public var chatSpot = FloatingSpot()
+    /// El chat va sobre la cámara, sin fondo.
+    public var isChatTransparent = false
 
     public init(name: String) { self.name = name }
 
@@ -35,6 +42,11 @@ public struct Session: Identifiable, Equatable, Sendable, Codable {
         fadeMilliseconds = try c.value(.fadeMilliseconds, or: fadeMilliseconds)
         lastUsed = try c.value(.lastUsed, or: lastUsed)
         lastDuration = try c.decodeIfPresent(Double.self, forKey: .lastDuration)
+        panels = try c.value(.panels, or: panels)
+        if panels.isEmpty { panels = [Panel(name: "Chat")] }
+        splitRatio = try c.value(.splitRatio, or: splitRatio)
+        chatSpot = try c.value(.chatSpot, or: chatSpot)
+        isChatTransparent = try c.value(.isChatTransparent, or: isChatTransparent)
     }
 }
 
@@ -100,13 +112,27 @@ public struct CameraSettings: Equatable, Sendable, Codable {
     public var focus: Double?
     /// Temperatura de color en kelvin.
     public var whiteBalance: Double?
+    /// Preset en uso. Mientras lo hay, ISO, exposición y balance los lleva él.
+    public var preset: CameraPreset?
 
-    public init(zoom: Double? = nil, iso: Double? = nil, exposure: Double? = nil, focus: Double? = nil, whiteBalance: Double? = nil) {
+    public init(zoom: Double? = nil, iso: Double? = nil, exposure: Double? = nil, focus: Double? = nil, whiteBalance: Double? = nil, preset: CameraPreset? = nil) {
         self.zoom = zoom
         self.iso = iso
         self.exposure = exposure
         self.focus = focus
         self.whiteBalance = whiteBalance
+        self.preset = preset
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        zoom = try c.decodeIfPresent(Double.self, forKey: .zoom)
+        iso = try c.decodeIfPresent(Double.self, forKey: .iso)
+        exposure = try c.decodeIfPresent(Double.self, forKey: .exposure)
+        focus = try c.decodeIfPresent(Double.self, forKey: .focus)
+        whiteBalance = try c.decodeIfPresent(Double.self, forKey: .whiteBalance)
+        // Un preset de una versión futura no debe impedir abrir la sesión.
+        preset = (try? c.decodeIfPresent(String.self, forKey: .preset)).flatMap { $0 }.flatMap(CameraPreset.init)
     }
 }
 

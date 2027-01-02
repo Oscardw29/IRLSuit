@@ -8,6 +8,8 @@
 
 **Tech Stack:** SwiftUI, WebKit, `IRLSuitCore`.
 
+**Aprobado:** 2027-01-02, tal como se ve en el prototipo interactivo de la fase 2.
+
 **Spec:** `docs/superpowers/specs/2026-12-31-irlsuit-design.md` (Visor, Pantalla dividida). Aspecto: el prototipo aprobado y `app/IRLSuit/UI/Theme.swift`.
 
 ## Global Constraints
@@ -52,19 +54,33 @@
 - [ ] **3.** Ventanas emergentes de inicio de sesión se abren en la misma página, con botón de volver. Caída del proceso: recarga una vez; si vuelve a caer, mensaje y "Reintentar".
 - [ ] **4.** Página local de prueba con sonido y fallo de carga en el simulador; captura de cada estado. Commit.
 
-### Task 3: Globo de chat
+### Task 3: Círculo del chat, abanico y globo
 
-**Files:** Create `app/IRLSuit/UI/ChatBubble.swift`. Modify `ControlBar.swift`, `ViewerView.swift`, `Demo.swift`, `scripts/capturas.sh`.
+**Files:** Create `app/Core/Sources/IRLSuitCore/Press.swift`, `FloatingSpot.swift`, `app/IRLSuit/UI/FloatingChat.swift`, `PanelContainer.swift`. Modify `ViewerView.swift`, `Demo.swift`, `scripts/capturas.sh`.
 
-- [ ] **1.** Botón **Chat** entre Cambiar y el teléfono. Abre el globo con botones de ampliar y cerrar. En horizontal va a la izquierda y los controles se corren a la derecha para que nada quede tapado.
-- [ ] **2.** Sin enlace: campo para pegarlo ahí mismo y dónde encontrarlo en OBS (**Paneles → Paneles de navegador personalizados**).
-- [ ] **3.** Capturas en vertical, horizontal y texto grande. Commit.
+- [ ] **1.** El chat sale de los controles. Un círculo flotante abre el globo; se arrastra y se pega al borde más cercano; su sitio se guarda en la sesión. Con el globo abierto se aparta para no tapar el título.
+- [ ] **2.** Mantenerlo presionado (0,33 s) abre las otras pestañas en abanico. **Nacen del círculo y vuelven a él.** Se elige deslizando y soltando, o soltando y tocando.
+- [ ] **3.** Todo globo lleva arriba a la derecha el botón de pantalla dividida y el de cerrar.
+- [ ] **4.** Sin enlace: campo para pegarlo ahí mismo y dónde encontrarlo en OBS. Commit.
+
+### Task 3b: Chat transparente
+
+- [ ] **1.** Ajuste **Panel de chat transparente** en Ajustes → Paneles. El chat va sobre la cámara sin fondo y deja pasar los toques; sigue a la vista con los controles ocultos.
+- [ ] **2.** El círculo desaparece y los controles ganan **Pestañas**: un toque abre la pantalla dividida; presionado, las pestañas salen lado a lado, se desliza y al soltar se abre la elegida. En este modo no hay globos.
+
+### Task 3c: Cámara a la mano
+
+**Files:** Create `app/Core/Sources/IRLSuitCore/CameraPreset.swift`. Modify `CameraCapture.swift`, `CameraDial.swift`, `ControlBar.swift`, `SettingsView.swift`, `Broadcast.swift`.
+
+- [ ] **1.** La rueda de cámaras solo oscurece un poco: la transmisión se sigue viendo, sin desenfoque.
+- [ ] **2.** Mantener **Cambiar** y deslizar hace zoom: 95 puntos duplican el aumento. El zoom alcanza su valor poco a poco.
+- [ ] **3.** Presets Auto, Playa, Atardecer, Noche, Interior, Concierto y Deporte. Cambian en 1,4 s sin salto de brillo. Cada uno pone a la exposición automática de iOS un tiempo máximo, una compensación y una temperatura de color; iOS sigue ajustando la ISO a la luz. Mover un control a mano sale del preset con los valores del momento.
 
 ### Task 4: Pantalla dividida
 
 **Files:** Create `app/IRLSuit/UI/SplitPanel.swift`. Modify `ViewerView.swift`, `ControlBar.swift`.
 
-- [ ] **1.** Un solo árbol de vistas que cambia de marco entre globo y dividida. Cámara completa con bandas negras; controles solo con ícono y sin botón de chat.
+- [ ] **1.** Un solo árbol de vistas que cambia de marco entre globo y dividida. Cámara completa con bandas negras; controles solo con ícono y sin círculo de chat.
 - [ ] **2.** Divisor arrastrable con `SplitLayout`, guardado en la sesión. El teclado solo encoge el panel.
 - [ ] **3.** Pestañas en cápsula de vidrio; con más de cuatro se deslizan. **+** agrega una; mantener pulsada abre renombrar, cambiar enlace, tamaño del texto, recargar y quitar.
 - [ ] **4.** Capturas en vertical, horizontal y girando con la dividida abierta. Commit.
