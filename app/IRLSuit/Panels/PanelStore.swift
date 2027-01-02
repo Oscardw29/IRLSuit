@@ -116,7 +116,7 @@ final class PanelPage: NSObject {
 
     /// Retrocede, o cierra el enlace que se abrió encima.
     func goBack() {
-        if let link { link.canGoBack ? link.view.goBack() : closeLink() } else { view.goBack() }
+        if let link, !link.canGoBack { closeLink() } else { (link ?? self).view.goBack() }
     }
 
     var showsBack: Bool { link != nil || canGoBack }
