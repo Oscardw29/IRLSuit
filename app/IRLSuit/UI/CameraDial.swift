@@ -83,12 +83,12 @@ struct CameraDial: View {
                 .onChanged { drag in
                     let start = dragStart ?? position
                     dragStart = start
-                    position = min(max(start - drag.translation.height / dial.spacing, -0.3), Double(cameras.count) - 0.7)
+                    position = min(max(start - Double(drag.translation.height) / dial.spacing, -0.3), Double(cameras.count) - 0.7)
                 }
                 .onEnded { drag in
                     let start = dragStart ?? position
                     dragStart = nil
-                    turn(to: DialLayout.settle(start - drag.predictedEndTranslation.height / dial.spacing, count: cameras.count))
+                    turn(to: DialLayout.settle(start - Double(drag.predictedEndTranslation.height) / dial.spacing, count: cameras.count))
                 }
         )
     }

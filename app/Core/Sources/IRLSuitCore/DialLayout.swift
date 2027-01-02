@@ -1,7 +1,10 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Geometría del selector circular: un arco que asoma por la derecha y opciones que lo siguen.
-public struct DialLayout: Equatable, Sendable {
+public struct DialLayout: Sendable {
     public let radius: Double
     public let center: CGPoint
     /// Distancia entre opciones. También es lo que hay que deslizar para pasar a la siguiente.
