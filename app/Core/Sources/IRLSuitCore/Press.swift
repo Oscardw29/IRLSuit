@@ -48,10 +48,4 @@ public enum ZoomDrag {
     public static func value(from start: Double, translation: Double, range: ClosedRange<Double>) -> Double {
         min(max(start * pow(2, translation / 95), range.lowerBound), range.upperBound)
     }
-
-    /// Un paso suave hacia el valor pedido, a 60 por segundo.
-    public static func approach(_ value: Double, to target: Double) -> Double {
-        let next = value + (target - value) * 0.16
-        return abs(target - next) < 0.002 * max(target, 1) ? target : next
-    }
 }

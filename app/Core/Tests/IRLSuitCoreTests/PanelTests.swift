@@ -132,10 +132,6 @@ final class PanelTests: XCTestCase {
         XCTAssertEqual(ZoomDrag.value(from: 2, translation: -95, range: 0.5...15), 1, accuracy: 0.001)
         XCTAssertEqual(ZoomDrag.value(from: 1, translation: 9999, range: 0.5...15), 15)
         XCTAssertEqual(ZoomDrag.value(from: 1, translation: -9999, range: 1...1), 1)
-        // Se acerca poco a poco y termina justo en el valor.
-        var zoom = 1.0, steps = 0
-        while zoom != 3, steps < 200 { let next = ZoomDrag.approach(zoom, to: 3); XCTAssertLessThan(next - zoom, 0.5); zoom = next; steps += 1 }
-        XCTAssertEqual(zoom, 3); XCTAssertGreaterThan(steps, 20)
     }
 
     func testPresetsChangeWithoutJumps() {

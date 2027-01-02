@@ -25,6 +25,7 @@ public struct Session: Identifiable, Equatable, Sendable, Codable {
     public var chatSpot = FloatingSpot()
     /// El chat va sobre la cámara, sin fondo.
     public var isChatTransparent = false
+    public var guides = Guides()
 
     public init(name: String) { self.name = name }
 
@@ -47,6 +48,7 @@ public struct Session: Identifiable, Equatable, Sendable, Codable {
         splitRatio = try c.value(.splitRatio, or: splitRatio)
         chatSpot = try c.value(.chatSpot, or: chatSpot)
         isChatTransparent = try c.value(.isChatTransparent, or: isChatTransparent)
+        guides = try c.value(.guides, or: guides)
     }
 }
 
