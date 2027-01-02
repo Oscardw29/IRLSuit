@@ -98,12 +98,22 @@ export class Receiver {
   }
 
   async #receive({ uuid, data }) {
-    if (uuid === this.publisher) this.#fader.message(data);
+    if (uuid === this.publisher) {
+      this.#fader.message(data);
+      if (data?.v === 1 && data.type === 'buffer') this.#setBuffer(data.ms);
+    }
     if (data?.type !== 'ping') return;
     const vdo = this.#vdo;
     const sound = this.hasSound;
     const level = await this.soundLevel().catch(() => 0);
     vdo.sendData({ type: 'pong', t: data.t, sound, level }, uuid);
+  }
+
+  /** Más espera aguanta mejor una red mala; menos espera acerca el directo. */
+  #setBuffer(ms) {
+    if (!Number.isFinite(ms)) return;
+    const receivers = this.#vdo.connections.get(this.publisher)?.viewer?.pc?.getReceivers() ?? [];
+    for (const receiver of receivers) receiver.jitterBufferTarget = Math.min(4000, Math.max(0, ms));
   }
 
   #show(track) {

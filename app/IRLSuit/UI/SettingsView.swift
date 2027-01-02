@@ -12,6 +12,7 @@ struct SettingsView: View {
             Form {
                 video
                 camera
+                audio
                 orientation
                 obs
             }
@@ -75,6 +76,46 @@ struct SettingsView: View {
         Picker(title, selection: selection) {
             ForEach(CameraCatalog.all) { Text($0.name).tag(String?.some($0.id)) }
         }
+    }
+
+    // MARK: - Audio
+
+    private var audio: some View {
+        Section {
+            Picker("Micrófono", selection: $broadcast.session.audio.inputID) {
+                Text("Automático").tag(String?.none)
+                ForEach(broadcast.microphone.inputs) { Label($0.name, systemImage: $0.symbol).tag(String?.some($0.id)) }
+            }
+            if broadcast.engine.isRunning {
+                LabeledContent("En uso", value: broadcast.microphone.currentInput)
+                ProgressView(value: Double(broadcast.microphone.level)) { Text("Nivel") }
+            }
+            SliderRow(title: "Ganancia", value: $broadcast.session.audio.gainDB, range: -20...20) {
+                "\($0 > 0.5 ? "+" : "")\(Int($0.rounded())) dB"
+            }
+            Toggle("Cancelar ruido", isOn: $broadcast.session.audio.noiseSuppression)
+            Toggle("Cancelar eco", isOn: $broadcast.session.audio.echoCancellation)
+            Toggle("Puerta de ruido", isOn: Binding(
+                get: { broadcast.session.audio.gateDB != nil },
+                set: { broadcast.session.audio.gateDB = $0 ? -45 : nil }
+            ))
+            if let gate = broadcast.session.audio.gateDB {
+                SliderRow(title: "Silenciar por debajo de", value: Binding(get: { gate }, set: { broadcast.session.audio.gateDB = $0 }), range: -70 ... -20) {
+                    "\(Int($0.rounded())) dB"
+                }
+            }
+            Picker("Frecuencia", selection: $broadcast.session.audio.sampleRate) {
+                ForEach([16000, 44100, 48000], id: \.self) { Text("\(Double($0) / 1000, format: .number) kHz") }
+            }
+            Picker("Latencia", selection: $broadcast.session.audio.latency) {
+                ForEach(AudioSettings.Latency.allCases, id: \.self) { Text($0.label) }
+            }
+        } header: {
+            Text("Audio")
+        } footer: {
+            Text("En automático usa el micrófono conectado por cable y, si no hay, el del iPhone. «Estable» suma casi un segundo de retraso, pero aguanta mejor una red mala.")
+        }
+        .onAppear { broadcast.microphone.refreshInputs() }
     }
 
     // MARK: - Orientación y OBS

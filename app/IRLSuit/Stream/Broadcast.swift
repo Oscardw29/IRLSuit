@@ -30,7 +30,7 @@ final class Broadcast {
         self.session = session
         self.save = save
         cameraID = session.cameras.a ?? CameraCatalog.all.first?.id ?? ""
-        engine = StreamEngine(sink: sink)
+        engine = StreamEngine(sink: sink, microphone: microphone.device)
         capture.onFrame = { [sink] buffer, time in sink.push(buffer, time: time) }
         save(session)
     }
@@ -58,8 +58,8 @@ final class Broadcast {
     private func start() async {
         UIApplication.shared.isIdleTimerDisabled = true
         engine.setVideo(on: isCameraOn)
-        engine.start(link: link, video: session.video)
-        await microphone.start()
+        engine.start(link: link, video: session.video, audio: session.audio)
+        await microphone.start(session.audio)
     }
 
     private func stop() async {
@@ -110,6 +110,10 @@ final class Broadcast {
         save(session)
         if session.cameraSettings[cameraID] != old.cameraSettings[cameraID] { capture.apply(cameraSettings) }
         if session.video != old.video { engine.update(session.video) }
+        if session.audio != old.audio {
+            microphone.apply(session.audio)
+            engine.update(session.audio)
+        }
         let reopen = session.video.resolution != old.video.resolution || session.video.fps != old.video.fps
             || session.video.stabilization != old.video.stabilization || session.lockAspect != old.lockAspect
         guard reopen else { return }

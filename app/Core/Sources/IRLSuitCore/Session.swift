@@ -104,7 +104,18 @@ public struct CameraSettings: Equatable, Sendable, Codable {
 }
 
 public struct AudioSettings: Equatable, Sendable, Codable {
-    public enum Latency: String, Codable, CaseIterable, Sendable { case low, balanced, stable }
+    public enum Latency: String, Codable, CaseIterable, Sendable {
+        case low, balanced, stable
+
+        /// Espera en la página de OBS: más aguanta mejor una red mala.
+        public var bufferMilliseconds: Int {
+            switch self {
+            case .low: 0
+            case .balanced: 200
+            case .stable: 800
+            }
+        }
+    }
 
     /// Entrada elegida; `nil` es la que decida iOS.
     public var inputID: String?

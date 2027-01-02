@@ -36,6 +36,7 @@ final class SoundAndMessagesTests: XCTestCase {
         XCTAssertEqual(try json(.video(on: false)), ["v": 1, "type": "video", "on": false])
         XCTAssertEqual(try json(.bye), ["v": 1, "type": "bye"])
         XCTAssertEqual(try json(.ping(t: 7)), ["v": 1, "type": "ping", "t": 7])
+        XCTAssertEqual(try json(.buffer(milliseconds: 200)), ["v": 1, "type": "buffer", "ms": 200])
     }
 
     func testGateClosesAfterItsHoldAndOpensFast() {

@@ -1,0 +1,146 @@
+import AVFoundation
+import IRLSuitCore
+import WebRTC
+
+/// Entrega a WebRTC el sonido del micrófono, ya con ganancia y puerta de ruido.
+/// IRLSuit solo envía: no reproduce nada, así que la parte de salida no hace nada.
+final class MicrophoneDevice: NSObject, RTCAudioDevice, @unchecked Sendable {
+    private let lock = NSLock()
+    private var delegate: RTCAudioDeviceDelegate?
+    private var engine: AVAudioEngine?
+    private var wantsRecording = false
+    private var gain: Float = 1
+    private var gateDB: Double?
+    private var gate: NoiseGate?
+    private var samples: [Float] = []
+    private var pcm: [Int16] = []
+    private var measured: Float = 0
+
+    /// Volumen reciente tras la ganancia, de 0 a 1.
+    var level: Float { lock.withLock { measured } }
+
+    func apply(gainDB: Double, gateDB: Double?) {
+        lock.withLock {
+            gain = Float(pow(10, gainDB / 20))
+            if gateDB != self.gateDB { gate = nil }
+            self.gateDB = gateDB
+        }
+    }
+
+    /// Vuelve a abrir el micrófono tras una llamada o un cambio de entrada.
+    func restart() {
+        delegate?.dispatchAsync { [self] in
+            guard wantsRecording else { return }
+            stopEngine()
+            _ = startEngine()
+            delegate?.notifyAudioInputParametersChange()
+        }
+    }
+
+    var isCapturing: Bool { engine?.isRunning == true }
+
+    // MARK: - Captura
+
+    private func startEngine() -> Bool {
+        let engine = AVAudioEngine()
+        let input = engine.inputNode
+        let format = input.outputFormat(forBus: 0)
+        // Un formato vacío significa que iOS no dio el micrófono; conectarlo cerraría la app.
+        guard format.sampleRate > 0, format.channelCount > 0,
+              let mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: format.sampleRate, channels: 1, interleaved: false)
+        else { return false }
+        let rate = format.sampleRate
+        let sink = AVAudioSinkNode { [weak self] time, frames, buffers in
+            self?.process(time: time, frames: Int(frames), buffers: buffers, sampleRate: rate) ?? noErr
+        }
+        engine.attach(sink)
+        engine.connect(input, to: sink, format: format.channelCount == 1 ? mono : format)
+        do { try engine.start() } catch { return false }
+        self.engine = engine
+        return true
+    }
+
+    private func stopEngine() {
+        engine?.stop()
+        engine = nil
+        lock.withLock { measured = 0 }
+    }
+
+    /// Corre en el hilo de audio, unas cien veces por segundo.
+    private func process(time: UnsafePointer<AudioTimeStamp>, frames: Int, buffers: UnsafePointer<AudioBufferList>, sampleRate: Double) -> OSStatus {
+        let channels = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: buffers))
+        guard frames > 0, !channels.isEmpty, let delegate else { return noErr }
+        if samples.count != frames {
+            samples = [Float](repeating: 0, count: frames)
+            pcm = [Int16](repeating: 0, count: frames)
+        }
+        // Mezcla a un canal: los micrófonos USB suelen llegar en estéreo.
+        let scale = 1 / Float(channels.count)
+        for i in 0..<frames { samples[i] = 0 }
+        for channel in channels {
+            guard let data = channel.mData?.assumingMemoryBound(to: Float.self) else { continue }
+            for i in 0..<frames { samples[i] += data[i] * scale }
+        }
+        let gain = lock.withLock {
+            if let gateDB, gate == nil { gate = NoiseGate(thresholdDB: gateDB, sampleRate: sampleRate) }
+            return self.gain
+        }
+        for i in 0..<frames { samples[i] *= gain }
+        if gateDB != nil { gate?.process(&samples) }
+        var peak: Float = 0
+        for i in 0..<frames {
+            let value = min(max(samples[i], -1), 1)
+            peak = max(peak, abs(value))
+            pcm[i] = Int16(value * 32767)
+        }
+        // Baja poco a poco para que el medidor no parpadee.
+        lock.withLock { measured = max(peak, measured * 0.9) }
+
+        var flags = AudioUnitRenderActionFlags()
+        return pcm.withUnsafeMutableBytes { bytes in
+            var list = AudioBufferList(mNumberBuffers: 1, mBuffers: AudioBuffer(
+                mNumberChannels: 1, mDataByteSize: UInt32(bytes.count), mData: bytes.baseAddress))
+            return delegate.deliverRecordedData(&flags, time, 0, UInt32(frames), &list, nil, nil)
+        }
+    }
+
+    // MARK: - RTCAudioDevice
+
+    private var session: AVAudioSession { .sharedInstance() }
+    var deviceInputSampleRate: Double { engine?.inputNode.outputFormat(forBus: 0).sampleRate ?? session.sampleRate }
+    var inputIOBufferDuration: TimeInterval { session.ioBufferDuration }
+    var inputNumberOfChannels: Int { 1 }
+    var inputLatency: TimeInterval { session.inputLatency }
+    var deviceOutputSampleRate: Double { session.sampleRate }
+    var outputIOBufferDuration: TimeInterval { session.ioBufferDuration }
+    var outputNumberOfChannels: Int { 1 }
+    var outputLatency: TimeInterval { session.outputLatency }
+
+    var isInitialized: Bool { delegate != nil }
+    func initialize(with delegate: RTCAudioDeviceDelegate) -> Bool { self.delegate = delegate; return true }
+    func terminateDevice() -> Bool { wantsRecording = false; stopEngine(); delegate = nil; return true }
+
+    private(set) var isPlayoutInitialized = false
+    private(set) var isPlaying = false
+    func initializePlayout() -> Bool { isPlayoutInitialized = true; return true }
+    func startPlayout() -> Bool { isPlaying = true; return true }
+    func stopPlayout() -> Bool { isPlaying = false; isPlayoutInitialized = false; return true }
+
+    private(set) var isRecordingInitialized = false
+    var isRecording: Bool { wantsRecording }
+    func initializeRecording() -> Bool { isRecordingInitialized = true; return true }
+
+    func startRecording() -> Bool {
+        wantsRecording = true
+        // Si iOS aún no da el micrófono, `restart()` lo abre después; el envío no se detiene.
+        if engine == nil { _ = startEngine() }
+        return true
+    }
+
+    func stopRecording() -> Bool {
+        wantsRecording = false
+        isRecordingInitialized = false
+        stopEngine()
+        return true
+    }
+}

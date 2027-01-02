@@ -135,6 +135,19 @@ test('si la red se cae, sale sola y vuelve sola', () => {
   assert.equal(s.opacity(), 1);
 });
 
+test('aplica la espera que pide el teléfono, sin pasar de 4 segundos', () => {
+  const s = setup();
+  const receivers = [{}, {}];
+  s.vdo.connections = new Map([['tel', { viewer: { pc: { getReceivers: () => receivers } } }]]);
+  s.phoneSends('tel');
+  s.emit('dataReceived', { uuid: 'tel', data: { v: 1, type: 'buffer', ms: 800 } });
+  assert.deepEqual(receivers.map((r) => r.jitterBufferTarget), [800, 800]);
+  s.emit('dataReceived', { uuid: 'tel', data: { v: 1, type: 'buffer', ms: 99999 } });
+  assert.equal(receivers[0].jitterBufferTarget, 4000);
+  s.emit('dataReceived', { uuid: 'tel', data: { v: 1, type: 'buffer', ms: 'x' } });
+  assert.equal(receivers[0].jitterBufferTarget, 4000);
+});
+
 test('solo obedece al teléfono que está al aire', () => {
   const s = setup();
   s.phoneSends('tel');

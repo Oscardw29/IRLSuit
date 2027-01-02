@@ -23,20 +23,32 @@ final class StreamEngine {
     var isRunning: Bool { state != .idle }
 
     private let sink: FrameSink
+    private let microphone: MicrophoneDevice
+    /// Una sola para todas las conexiones: cerrar una vieja no debe cerrar el micrófono de la nueva.
+    @ObservationIgnored private lazy var factory = {
+        RTCInitializeSSL()
+        return RTCPeerConnectionFactory(encoderFactory: RTCDefaultVideoEncoderFactory(),
+                                        decoderFactory: RTCDefaultVideoDecoderFactory(), audioDevice: microphone)
+    }()
     @ObservationIgnored private var run: Task<Void, Never>?
     @ObservationIgnored private var vdo: VDONinja?
     @ObservationIgnored private var audioTrack: RTCAudioTrack?
     @ObservationIgnored private var video = VideoSettings()
+    @ObservationIgnored private var audio = AudioSettings()
     @ObservationIgnored private var isVideoOn = true
     @ObservationIgnored private var liveSince: Date?
     /// Última respuesta de cada página de OBS conectada.
     @ObservationIgnored private var peers: [String: Date] = [:]
 
-    init(sink: FrameSink) { self.sink = sink }
+    init(sink: FrameSink, microphone: MicrophoneDevice) {
+        self.sink = sink
+        self.microphone = microphone
+    }
 
-    func start(link: SessionLink, video: VideoSettings) {
+    func start(link: SessionLink, video: VideoSettings, audio: AudioSettings) {
         guard run == nil else { return }
         self.video = video
+        self.audio = audio
         liveSince = nil
         state = .connecting
         run = Task { [weak self] in
@@ -85,12 +97,33 @@ final class StreamEngine {
         peers.keys.forEach(applyQuality)
     }
 
+    func update(_ audio: AudioSettings) {
+        let old = self.audio
+        self.audio = audio
+        send(.buffer(milliseconds: audio.latency.bufferMilliseconds))
+        guard let vdo, audio.noiseSuppression != old.noiseSuppression || audio.echoCancellation != old.echoCancellation else { return }
+        vdo.replaceTrack(makeAudioTrack(vdo.factory))
+    }
+
     // MARK: - Conexión
+
+    private func makeAudioTrack(_ factory: RTCPeerConnectionFactory) -> RTCAudioTrack {
+        let constraints = RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: [
+            "googEchoCancellation": audio.echoCancellation ? "true" : "false",
+            "googNoiseSuppression": audio.noiseSuppression ? "true" : "false",
+            "googAutoGainControl": "false", // la ganancia la decide el usuario
+            "googHighpassFilter": audio.noiseSuppression ? "true" : "false",
+        ])
+        let track = factory.audioTrack(with: factory.audioSource(with: constraints), trackId: "mic")
+        track.isEnabled = !isMuted
+        audioTrack = track
+        return track
+    }
 
     private func publish(_ link: SessionLink) async throws {
         var options = VDONinjaOptions(password: link.key, label: "IRLSuit")
         options.salt = "vdo.ninja"
-        let vdo = VDONinja(options: options)
+        let vdo = VDONinja(options: options, factory: factory)
         self.vdo = vdo
         peers = [:]
         vdo.on(.dataReceived) { [weak self] event in
@@ -102,9 +135,7 @@ final class StreamEngine {
         try await vdo.connect()
         let source = vdo.factory.videoSource()
         let videoTrack = vdo.factory.videoTrack(with: source, trackId: "cam")
-        let audioTrack = vdo.factory.audioTrack(with: vdo.factory.audioSource(with: nil), trackId: "mic")
-        audioTrack.isEnabled = !isMuted
-        self.audioTrack = audioTrack
+        let audioTrack = makeAudioTrack(vdo.factory)
         sink.connect(source)
         _ = try await vdo.publish(tracks: [audioTrack, videoTrack], streamId: link.ids.stream, room: link.ids.room)
         try Task.checkCancellation()
@@ -147,6 +178,7 @@ final class StreamEngine {
         peers[peer] = .now
         if isNew {
             applyQuality(to: peer)
+            send(.buffer(milliseconds: audio.latency.bufferMilliseconds))
             if !isVideoOn { send(.video(on: false)) }
         }
         let roundTrip = Int(Date.now.timeIntervalSince1970 * 1000 - sentAt)
