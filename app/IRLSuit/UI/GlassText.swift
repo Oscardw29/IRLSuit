@@ -25,12 +25,15 @@ struct GlyphShape: Shape {
                 }
             }
         }
-        let bounds = letters.boundingBoxOfPath
+        // Donde una letra toca a la otra, los contornos se funden: si no, el filo se dibuja por dentro.
+        let word = letters.normalized(using: .winding)
+        let bounds = word.boundingBoxOfPath
         guard !bounds.isNull, bounds.width > 0, bounds.height > 0 else { return Path() }
         let scale = min(rect.width / bounds.width, rect.height / (base.capHeight * 1.02))
-        // Centrado y apoyado en la línea base, con el eje vertical de Core Text invertido.
-        let move = CGAffineTransform(translationX: rect.midX - bounds.midX * scale, y: rect.maxY).scaledBy(x: scale, y: -scale)
-        return Path(letters).applying(move)
+        // Centrado y un poco hundido bajo el borde, con el eje vertical de Core Text invertido.
+        let sunk = base.capHeight * scale * 0.14
+        let move = CGAffineTransform(translationX: rect.midX - bounds.midX * scale, y: rect.maxY + sunk).scaledBy(x: scale, y: -scale)
+        return Path(word).applying(move)
     }
 }
 
@@ -64,7 +67,6 @@ struct PictureCard<Picture: View, Corner: View>: View {
             .overlay(alignment: .bottom) {
                 GlassText(text: title)
                     .frame(height: height * 0.5).padding(.horizontal, 20)
-                    .offset(y: height * 0.045)
             }
             .overlay(alignment: .topLeading) {
                 Text(note).font(.footnote.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
