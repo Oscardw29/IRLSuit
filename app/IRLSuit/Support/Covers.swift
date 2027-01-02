@@ -27,9 +27,17 @@ enum Covers {
 
     static func delete(_ id: UUID) { try? FileManager.default.removeItem(at: file(id)) }
 
-    /// Un paisaje fijo por sesión mientras no haya transmitido.
-    static func placeholder(_ id: UUID) -> String {
+    /// Un paisaje por sesión mientras no haya transmitido, sin repetir el de la tarjeta de encima.
+    static func placeholders(_ ids: [UUID]) -> [UUID: String] {
         let names = ["PaisajeNieve", "PaisajeColinas", "PaisajeDunas2"]
-        return names[Int(id.uuid.0) % names.count]
+        var chosen: [UUID: String] = [:]
+        var last = -1
+        for id in ids {
+            var index = Int(id.uuid.0) % names.count
+            if index == last { index = (index + 1) % names.count }
+            chosen[id] = names[index]
+            last = index
+        }
+        return chosen
     }
 }

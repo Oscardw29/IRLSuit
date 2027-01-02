@@ -145,8 +145,9 @@ struct HomeView: View {
             }
         }
         .padding(.horizontal, 4).padding(.top, 6)
+        let landscapes = Covers.placeholders(library.sessions.prefix(5).map(\.id))
         ForEach(library.sessions.prefix(5)) { session in
-            SessionCard(session: session) { menu(session) }
+            SessionCard(session: session, landscape: landscapes[session.id] ?? "PaisajeNieve") { menu(session) }
                 .onTapGesture { open(session) }
                 .contextMenu { menu(session) }
                 .accessibilityElement(children: .contain)
@@ -250,13 +251,14 @@ private struct BatteryCard: View {
 /// Una sesión con su último fotograma de fondo.
 private struct SessionCard<Options: View>: View {
     let session: Session
+    let landscape: String
     @ViewBuilder let options: Options
     @State private var cover: UIImage?
 
     var body: some View {
         PictureCard(title: session.name, note: note, height: 176) {
             Group {
-                if let cover { Image(uiImage: cover).resizable().scaledToFill() } else { Image(Covers.placeholder(session.id)).resizable().scaledToFill() }
+                if let cover { Image(uiImage: cover).resizable().scaledToFill() } else { Image(landscape).resizable().scaledToFill() }
             }
         } corner: {
             Menu { options } label: {
