@@ -22,6 +22,15 @@ public struct FrameCrop: Equatable, Sendable {
 }
 
 public enum FrameGeometry {
+    /// Cuánto falta girar la imagen para que quede derecha: 0, 90, 180 o 270.
+    /// - Parameters:
+    ///   - horizon: giro que pide la cámara, medido desde el sensor.
+    ///   - applied: giro que iOS ya aplicó a la imagen. No es cero en la frontal del iPhone 17.
+    public static func rotation(horizon: Double, applied: Double) -> Int {
+        let quarters = Int(((horizon - applied) / 90).rounded()) % 4
+        return (quarters + 4) % 4 * 90
+    }
+
     /// Recorta el mayor rectángulo 16:9 o 9:16 centrado que cabe en la imagen derecha.
     /// - Parameter rotation: grados que hay que girar el sensor para que la imagen quede derecha.
     public static func crop(sensor: PixelSize, rotation: Int, aspect: Aspect, shortSide: Int) -> FrameCrop {

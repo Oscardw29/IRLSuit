@@ -46,6 +46,27 @@ final class PictureTests: XCTestCase {
         CameraFormat(index: 3, width: 3840, height: 2160, maxFPS: 30),
     ]
 
+    func testDiscountsTheTurnThatIOSAlreadyGaveTheImage() {
+        // Cámaras de siempre: iOS entrega la imagen del sensor sin girar.
+        XCTAssertEqual(FrameGeometry.rotation(horizon: 90, applied: 0), 90)
+        XCTAssertEqual(FrameGeometry.rotation(horizon: 180, applied: 0), 180)
+        // Frontal del iPhone 17 de pie: el sensor ya está derecho, pero iOS entrega la imagen girada 270°.
+        XCTAssertEqual(FrameGeometry.rotation(horizon: 0, applied: 270), 90)
+        XCTAssertEqual(FrameGeometry.rotation(horizon: 270, applied: 270), 0)
+        XCTAssertEqual(FrameGeometry.rotation(horizon: 90, applied: 270), 180)
+        XCTAssertEqual(FrameGeometry.rotation(horizon: 0, applied: 90), 270)
+        // Ángulos que no son exactos.
+        XCTAssertEqual(FrameGeometry.rotation(horizon: 89.6, applied: 0), 90)
+        XCTAssertEqual(FrameGeometry.rotation(horizon: 359.9, applied: 0), 0)
+    }
+
+    func testFrontCameraOfThePhoneHeldUprightComesOutPortrait() {
+        let rotation = FrameGeometry.rotation(horizon: 0, applied: 270)
+        let crop = FrameGeometry.crop(sensor: PixelSize(1920, 1080), rotation: rotation, aspect: .portrait, shortSide: 1080)
+        XCTAssertEqual(crop.source, PixelRect(x: 0, y: 0, width: 1080, height: 1920))
+        XCTAssertEqual(crop.output, PixelSize(1080, 1920))
+    }
+
     func testPicksTheExactFormat() {
         let choice = FormatPicker.best(from: formats, resolution: .p1080, fps: 60)
         XCTAssertEqual(choice, .init(format: formats[1], fps: 60, isExact: true))

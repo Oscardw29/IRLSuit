@@ -42,6 +42,7 @@ Arriba, en el centro, debe decir **Al aire** con el tiempo. Mira OBS mientras ha
 | Conectar tu micrófono por cable | Se oye ese micrófono |
 | Ir a otra app 5 segundos y volver | La imagen sale y vuelve suave |
 | Modo avión 15 segundos | La imagen sale y vuelve sola |
+| Detener, llamar a alguien, **Transmitir** y colgar | La imagen sale durante la llamada; tu voz llega sola unos segundos después de colgar |
 | Detener | La imagen y el sonido salen suave |
 
 ## 4. Prueba de una hora

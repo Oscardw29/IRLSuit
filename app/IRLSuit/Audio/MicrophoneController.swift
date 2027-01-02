@@ -1,4 +1,5 @@
 import AVFoundation
+import CallKit
 import IRLSuitCore
 import Observation
 
@@ -16,6 +17,8 @@ final class MicrophoneController {
     private(set) var currentInput = ""
     /// Volumen reciente, de 0 a 1.
     private(set) var level: Float = 0
+    /// Está abierto, pero lleva varios segundos sin dar sonido.
+    private(set) var isSilent = false
     let device = MicrophoneDevice()
 
     @ObservationIgnored private var settings = AudioSettings()
@@ -23,6 +26,9 @@ final class MicrophoneController {
     @ObservationIgnored private var isRunning = false
     @ObservationIgnored private var retry: Task<Void, Never>?
     @ObservationIgnored private var metering: Task<Void, Never>?
+    @ObservationIgnored private var silenceWatch = SilenceWatch()
+    /// Ve las llamadas del teléfono y de apps como WhatsApp o Discord; no sabe con quién son.
+    @ObservationIgnored private let calls = CXCallObserver()
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
 
     private var audio: AVAudioSession { .sharedInstance() }
@@ -36,23 +42,41 @@ final class MicrophoneController {
         observe()
         guard await AVAudioApplication.requestRecordPermission() else { return handle(.denied) }
         guard isRunning else { return }
-        activate()
+        checkCalls()
+        if !policy.isInCall { activate() }
         metering = Task { [weak self] in
-            var stuck = 0
+            var tick = 0
             while !Task.isCancelled, let self {
                 self.level = self.device.level
-                // Vigila que el micrófono siga entregando sonido de verdad.
-                stuck = self.device.isStuck && self.status != .busy ? stuck + 1 : 0
-                if stuck > 10 { stuck = 0; self.handle(.failed) }
+                tick += 1
+                if tick % 10 == 0 {
+                    self.checkCalls()
+                    self.checkSilence()
+                }
                 try? await Task.sleep(for: .milliseconds(100))
             }
         }
+    }
+
+    /// iOS no siempre avisa de que terminó una llamada que ya estaba en curso: se mira cada segundo.
+    private func checkCalls() {
+        let isInCall = calls.calls.contains { !$0.hasEnded }
+        if isInCall != policy.isInCall { handle(isInCall ? .callStarted : .callEnded) }
+    }
+
+    /// Comprueba que llegue sonido de verdad, no solo que el micrófono esté abierto.
+    private func checkSilence() {
+        let silence = status == .working ? device.silence : 0
+        if isSilent != (silence > 5) { isSilent = silence > 5 }
+        if status == .working, silenceWatch.isDue(silence: silence) { handle(.silent) }
     }
 
     func stop() {
         isRunning = false
         retry?.cancel()
         metering?.cancel()
+        device.pause()
+        isSilent = false
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
         try? audio.setActive(false, options: .notifyOthersOnDeactivation)
@@ -66,8 +90,7 @@ final class MicrophoneController {
         applyGain()
         // Cambiar de entrada, frecuencia o búfer exige volver a abrir el micrófono.
         if isRunning, settings.inputID != old.inputID || settings.sampleRate != old.sampleRate || settings.latency != old.latency {
-            policy = MicrophonePolicy()
-            activate()
+            startOver()
         }
     }
 
@@ -80,23 +103,39 @@ final class MicrophoneController {
         currentInput = audio.currentRoute.inputs.first.map(name(of:)) ?? ""
     }
 
+    private func startOver() {
+        policy.reset()
+        if !policy.isInCall { activate() }
+    }
+
     // MARK: - Reglas
 
     private func handle(_ event: MicrophonePolicy.Event) {
         let action = policy.handle(event)
         status = policy.status
+        if event == .callStarted { device.pause() }
+        if event == .callEnded { device.resetSilence() }
         switch action {
         case .none: break
         case .activate: activate()
         case .useBuiltIn:
             try? audio.setPreferredInput(audio.availableInputs?.first { $0.portType == .builtInMic })
             device.restart()
-        case .retryLater:
-            retry?.cancel()
-            retry = Task { [weak self] in
-                try? await Task.sleep(for: .seconds(3))
-                if !Task.isCancelled, self?.isRunning == true { self?.activate() }
-            }
+        case .retryLater: activate(after: .seconds(3))
+        case .reopen:
+            // Lo mismo que detener y volver a transmitir, pero solo con el micrófono.
+            device.pause()
+            activate(after: .milliseconds(600), closingFirst: true)
+        }
+    }
+
+    private func activate(after delay: Duration, closingFirst: Bool = false) {
+        retry?.cancel()
+        retry = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled, let self, self.isRunning, !self.policy.isInCall else { return }
+            if closingFirst { try? self.audio.setActive(false) }
+            self.activate()
         }
     }
 
@@ -133,7 +172,9 @@ final class MicrophoneController {
 
     /// Al volver a la app, comprueba que una llamada no dejó el micrófono cerrado.
     func sceneBecameActive() {
-        if isRunning, status == .busy || device.isStuck { activate() }
+        guard isRunning else { return }
+        checkCalls()
+        if !policy.isInCall, status == .busy || device.silence > 1 { activate() }
     }
 
     private func name(of port: AVAudioSessionPortDescription) -> String {
@@ -168,14 +209,13 @@ final class MicrophoneController {
                     // Volvió el elegido, o en automático se conectó uno nuevo: se usa solo.
                     let wanted = self.settings.inputID
                     if isNew, self.isRunning, wanted == nil || self.inputs.contains(where: { $0.id == wanted }) {
-                        self.policy = MicrophonePolicy()
-                        self.activate()
+                        self.startOver()
                     }
                 }
             },
             // Si iOS reinicia su servicio de audio hay que abrir todo de nuevo.
             center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.activate() }
+                MainActor.assumeIsolated { self?.startOver() }
             },
         ]
     }

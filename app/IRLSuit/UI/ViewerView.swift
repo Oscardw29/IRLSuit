@@ -121,11 +121,12 @@ struct ViewerView: View {
         var texts: [String] = []
         if broadcast.engine.isRunning {
             switch broadcast.microphone.status {
-            case .busy: texts.append("Micrófono ocupado por una llamada u otra app")
+            case .busy: texts.append("Micrófono ocupado por una llamada u otra app. Vuelve solo al terminar")
             case .denied: texts.append("Sin permiso de micrófono. Actívalo en Ajustes del iPhone")
             case .replaced(let lost): texts.append("Se desconectó \(lost). Uso el micrófono del iPhone")
             case .off, .working: break
             }
+            if broadcast.microphone.isSilent { texts.append("No llega sonido de «\(broadcast.microphone.currentInput)». Comprueba que esté encendido") }
         }
         if broadcast.isCameraInterrupted { texts.append("iOS pausó la cámara. Vuelve sola en cuanto la libere") }
         if let notice = broadcast.notice { texts.append(notice) }

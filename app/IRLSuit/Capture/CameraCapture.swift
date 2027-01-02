@@ -36,6 +36,8 @@ final class CameraCapture: NSObject, @unchecked Sendable {
     private var fps = 30
     private var shortSide = 1080
     private var rotation = 0
+    /// Giro que pide la cámara en uso; `nil` mientras se abre, para no enviar una imagen torcida.
+    private var horizon: Double?
     private var lockedAspect: Aspect?
     private var coordinator: AVCaptureDevice.RotationCoordinator?
     private var rotationWatch: NSKeyValueObservation?
@@ -107,8 +109,9 @@ final class CameraCapture: NSObject, @unchecked Sendable {
                 device.activeVideoMaxFrameDuration = duration
                 device.unlockForConfiguration()
             }
-            output.connection(with: .video)?.preferredVideoStabilizationMode = video.stabilization ? .auto : .off
+            output.connection(with: .video)?.preferredVideoStabilizationMode = video.stabilization ? stabilization(for: device) : .off
             session.commitConfiguration()
+            if self.device != device { horizon = nil }
             self.device = device
             watchRotation(of: device)
             apply(settings, to: device)
@@ -172,6 +175,12 @@ final class CameraCapture: NSObject, @unchecked Sendable {
         return FormatPicker.best(from: formats, resolution: resolution, fps: fps)
     }
 
+    /// El modo automático puede retrasar la imagen cerca de un segundo; estos no.
+    private func stabilization(for device: AVCaptureDevice) -> AVCaptureVideoStabilizationMode {
+        let modes: [AVCaptureVideoStabilizationMode] = [.lowLatency, .standard]
+        return modes.first { device.activeFormat.isVideoStabilizationModeSupported($0) } ?? .off
+    }
+
     private func limits(of device: AVCaptureDevice) -> CameraLimits {
         let format = device.activeFormat
         let scale = device.displayVideoZoomFactorMultiplier
@@ -229,8 +238,8 @@ final class CameraCapture: NSObject, @unchecked Sendable {
             let coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
             self.coordinator = coordinator
             rotationWatch = coordinator.observe(\.videoRotationAngleForHorizonLevelCapture, options: [.initial, .new]) { [weak self] coordinator, _ in
-                let angle = Int(coordinator.videoRotationAngleForHorizonLevelCapture)
-                self?.queue.async { self?.rotation = angle }
+                let angle = Double(coordinator.videoRotationAngleForHorizonLevelCapture)
+                self?.queue.async { if self?.device == device { self?.horizon = angle } }
             }
         }
     }
@@ -238,7 +247,8 @@ final class CameraCapture: NSObject, @unchecked Sendable {
 
 extension CameraCapture: AVCaptureVideoDataOutputSampleBufferDelegate {
     func captureOutput(_ output: AVCaptureOutput, didOutput sample: CMSampleBuffer, from connection: AVCaptureConnection) {
-        guard let buffer = CMSampleBufferGetImageBuffer(sample) else { return }
+        guard let horizon, let buffer = CMSampleBufferGetImageBuffer(sample) else { return }
+        let rotation = FrameGeometry.rotation(horizon: horizon, applied: Double(connection.videoRotationAngle))
         deliver(buffer, rotation: rotation, time: CMSampleBufferGetPresentationTimeStamp(sample))
     }
 }

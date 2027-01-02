@@ -16,6 +16,9 @@ final class MicrophoneDevice: NSObject, RTCAudioDevice, @unchecked Sendable {
     private var samples: [Float] = []
     private var pcm: [Int16] = []
     private var measured: Float = 0
+    private var lastSound = CACurrentMediaTime()
+    /// Sin la sesión de audio lista no se abre el micrófono, aunque WebRTC lo pida.
+    private var isHeld = true
 
     /// Volumen reciente tras la ganancia, de 0 a 1.
     var level: Float { lock.withLock { measured } }
@@ -29,16 +32,25 @@ final class MicrophoneDevice: NSObject, RTCAudioDevice, @unchecked Sendable {
 
     /// Vuelve a abrir el micrófono tras una llamada o un cambio de entrada.
     func restart() {
+        isHeld = false
         delegate?.dispatchAsync { [self] in
-            guard wantsRecording else { return }
+            guard wantsRecording, !isHeld else { return }
             stopEngine()
             _ = startEngine()
             delegate?.notifyAudioInputParametersChange()
         }
     }
 
-    /// WebRTC quiere sonido, pero el micrófono no está entregando.
-    var isStuck: Bool { wantsRecording && engine?.isRunning != true }
+    /// Suelta el micrófono hasta el próximo `restart()`, sin cortar la transmisión.
+    func pause() {
+        isHeld = true
+        delegate?.dispatchAsync { [self] in if isHeld { stopEngine() } }
+    }
+
+    /// Segundos seguidos sin recibir nada, o solo silencio absoluto. Un micrófono que funciona siempre da algo de ruido.
+    var silence: Double { wantsRecording ? lock.withLock { CACurrentMediaTime() - lastSound } : 0 }
+
+    func resetSilence() { lock.withLock { lastSound = CACurrentMediaTime() } }
 
     override init() {
         super.init()
@@ -92,6 +104,7 @@ final class MicrophoneDevice: NSObject, RTCAudioDevice, @unchecked Sendable {
             guard let data = channel.mData?.assumingMemoryBound(to: Float.self) else { continue }
             for i in 0..<frames { samples[i] += data[i] * scale }
         }
+        if samples.contains(where: { $0 != 0 }) { resetSilence() }
         for i in 0..<frames { samples[i] *= gain }
         // La puerta solo se toca en este hilo.
         if gateDB != activeGateDB {
@@ -144,8 +157,9 @@ final class MicrophoneDevice: NSObject, RTCAudioDevice, @unchecked Sendable {
 
     func startRecording() -> Bool {
         wantsRecording = true
+        resetSilence()
         // Si iOS aún no da el micrófono, `restart()` lo abre después; el envío no se detiene.
-        if engine == nil { _ = startEngine() }
+        if engine == nil, !isHeld { _ = startEngine() }
         return true
     }
 

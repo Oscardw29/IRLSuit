@@ -24,6 +24,46 @@ final class SoundAndMessagesTests: XCTestCase {
         XCTAssertFalse(FrameRepeat.isNeeded(now: 13.1, lastCamera: 10, lastSent: 12.8))
     }
 
+    func testACallThatWasAlreadyGoingReopensTheMicrophoneWhenItEnds() {
+        var policy = MicrophonePolicy()
+        XCTAssertEqual(policy.handle(.callStarted), .none)
+        // iOS puede decir que sí y entregar solo silencio: no hay que creerle mientras dure la llamada.
+        XCTAssertEqual(policy.handle(.activated), .none)
+        XCTAssertEqual(policy.status, .busy)
+        XCTAssertEqual(policy.handle(.failed), .none)
+        XCTAssertEqual(policy.handle(.silent), .none)
+        XCTAssertEqual(policy.handle(.callEnded), .reopen)
+        XCTAssertEqual(policy.handle(.activated), .none)
+        XCTAssertEqual(policy.status, .working)
+    }
+
+    func testIfTheMicrophoneFailsRightAfterTheCallItKeepsTrying() {
+        var policy = MicrophonePolicy()
+        _ = policy.handle(.callStarted)
+        _ = policy.handle(.callEnded)
+        XCTAssertEqual(policy.handle(.failed), .retryLater)
+    }
+
+    func testSilenceWithoutACallReopensTheMicrophone() {
+        var policy = MicrophonePolicy()
+        _ = policy.handle(.activated)
+        XCTAssertEqual(policy.handle(.silent), .reopen)
+    }
+
+    func testReopensLessOftenIfTheSilenceContinues() {
+        var watch = SilenceWatch()
+        XCTAssertFalse(watch.isDue(silence: 2.9))
+        XCTAssertTrue(watch.isDue(silence: 3))
+        XCTAssertFalse(watch.isDue(silence: 3.1))
+        XCTAssertFalse(watch.isDue(silence: 7))
+        XCTAssertTrue(watch.isDue(silence: 7.6))
+        XCTAssertFalse(watch.isDue(silence: 15))
+        XCTAssertTrue(watch.isDue(silence: 19))
+        // Volvió el sonido: la próxima vez se reacciona rápido otra vez.
+        XCTAssertFalse(watch.isDue(silence: 0))
+        XCTAssertTrue(watch.isDue(silence: 3.2))
+    }
+
     func testLosingTheChosenInputFallsBackToTheIPhone() {
         var policy = MicrophonePolicy()
         _ = policy.handle(.activated)
